@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>農業 年間計画 進捗</title>
-<meta name="claude:search" content="農業の年間計画を全員で共有する進捗ダッシュボード。作物ごとの播種・定植・収穫の流れと作業の進み具合を示し、作業・作物の追加、編集、削除を操作ごとに保存する。経営報告と現場確認に使える。工程管理・栽培計画に似ている。">
+<meta name="claude:search" content="農業の年間計画を全員で共有する進捗ダッシュボード。全体の達成率、今やる作業、遅れている作業を1行で示し、作物ごとの播種・定植・収穫の流れと作業一覧を表示する。作業・作物の追加、編集、削除を操作ごとに保存する。工程管理・栽培計画に似ている。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f5f6f1;--card:#fff;--tx:#1d261a;--mu:#6c7565;--bd:#e3e6dc;--ok:#3d9a55;--warn:#d6a01a;--bad:#d4493b;--gr:#9ca393;--blu:#3a7fb6;--veg:#e0832a;--track:#eceee5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -20,19 +20,9 @@ h1{font-size:1.05rem;margin:0}
 .btn{font:inherit;font-size:.74rem;padding:3px 9px;border:1px solid var(--bd);border-radius:7px;background:var(--card);color:var(--tx);cursor:pointer}
 .btn.on{background:var(--tx);color:var(--bg)}
 .btn.danger{color:var(--bad);border-color:var(--bad)}
-.btn:disabled{opacity:.45;cursor:default}
 .btn.sm{padding:0 5px;font-size:.7rem}
 .ip{font:inherit;font-size:.74rem;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx)}
-#sv{font-size:.74rem;color:var(--mu);min-height:1.2em;margin:5px 0}
-.kpis{display:none}
-@media(max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
-.kc{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px}
-.kc .l{font-size:.68rem;color:var(--mu)}
-.kc .v{font-size:1.45rem;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
-.kc .s{font-size:.68rem;color:var(--mu)}
-.mb{height:5px;background:var(--track);border-radius:9px;overflow:hidden;margin-top:4px}
-.mb i{display:block;height:100%;transition:width .8s}
-.sum{display:none;font-size:.8rem;padding:7px 10px;border-left:3px solid var(--ok);background:var(--card);border-radius:8px;margin-bottom:8px;line-height:1.65}
+#sv{font-size:.74rem;color:var(--mu);min-height:1.2em;margin:5px 0;white-space:pre-wrap}
 .one{font-size:.9rem;padding:8px 12px;background:var(--card);border:1px solid var(--bd);border-radius:10px;margin:6px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .one b{font-weight:800}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);margin-bottom:8px;align-items:center;flex-wrap:wrap}
@@ -64,7 +54,7 @@ h1{font-size:1.05rem;margin:0}
 .tg{font-size:.64rem;color:var(--mu);margin-left:4px;font-weight:400}
 .dt{color:var(--mu);font-size:.72rem;white-space:nowrap}
 .mini{position:relative;height:5px;background:var(--track);border-radius:4px;overflow:hidden}
-.mini i{position:absolute;left:0;top:0;bottom:0;transition:width .8s}
+.mini i{position:absolute;left:0;top:0;bottom:0}
 .mini u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--tx);opacity:.7}
 .ms{font-size:.7rem;color:var(--mu);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .det{margin-top:7px;padding-top:7px;border-top:1px dashed var(--bd)}
@@ -105,15 +95,6 @@ h1{font-size:1.05rem;margin:0}
 </div>
 </div>
 <div id="sv">読み込み中…</div>
-
-<div class="kpis">
-<div class="kc"><div class="l">達成率（計画に対し期限内）</div><div class="v" id="kR">—</div><div class="s" id="kRs"></div><div class="mb"><i id="kRb" style="width:0"></i></div></div>
-<div class="kc"><div class="l">遅れている作業</div><div class="v" id="kL" style="color:var(--bad)">0</div><div class="s" id="kLs"></div></div>
-<div class="kc"><div class="l">今やる作業</div><div class="v" id="kN">0</div><div class="s" id="kNs"></div></div>
-<div class="kc"><div class="l">年間の完了率</div><div class="v" id="kA">0%</div><div class="s">全作業の完了割合</div><div class="mb"><i id="kAb" style="width:0;background:var(--blu)"></i></div></div>
-</div>
-<div class="sum" id="sum"></div>
-
 <div class="one" id="one"></div>
 <div class="tabs">
 <button data-v="2" class="on">年間計画</button>
@@ -128,6 +109,11 @@ h1{font-size:1.05rem;margin:0}
 </div>
 
 <script type="module">
+/* エラーは画面上部に表示して、原因を確認できるようにする */
+const showErr=m=>{const e=document.getElementById("sv");if(e){e.textContent="エラー："+m;e.style.color="var(--bad)"}};
+window.addEventListener("error",e=>showErr(e.message||"不明なエラー"));
+window.addEventListener("unhandledrejection",e=>showErr((e.reason&&e.reason.message)||String(e.reason)));
+
 const DAY=864e5,T0=Date.UTC(2026,0,1);
 const $=i=>document.getElementById(i),cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const C={"稲作":"#5b9a3c","野菜":"#e0832a","共通":"#3a7fb6"},CATS=Object.keys(C);
@@ -144,29 +130,30 @@ const atOf=(x,t)=>x.at||t.s;
 const frac=(t,d,cap)=>{if(!t.items.length)return 0;const dk=iso(d),k=cap&&t.e<dk?t.e:dk;return t.items.filter(x=>x.done&&atOf(x,t)<=k).length/t.items.length};
 const setFin=t=>{const all=t.items.length>0&&t.items.every(x=>x.done);if(all){if(!t.fin)t.fin=iso(Date.now())}else t.fin=null};
 const early=t=>t.fin?Math.round((ms(t.e)-ms(t.fin))/DAY):0;
+const clean=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- 状態 ---------- */
-let db=null,canW=false,loaded=false,T=[],CROPS={},view=2,cropSel="",openCrop="",armed="",EDIT=false,pending=false;
+let db=null,canW=true,loaded=false,T=[],CROPS={},view=2,cropSel="",openCrop="",armed="",EDIT=false;
 const OPEN=new Set();
 
-/* ---------- 保存（操作ごとに1件ずつ書き込む） ---------- */
+/* ---------- 保存 ---------- */
 function status(msg,ok){const e=$("sv");e.textContent=msg;e.style.color=ok?"var(--ok)":"var(--mu)";
  if(ok)setTimeout(()=>{if($("sv").textContent==msg)$("sv").textContent=""},1500)}
-const clean=o=>JSON.parse(JSON.stringify(o));
+const errText=e=>(e&&e.message)?e.message:"権限または通信を確認してください";
 function saveTask(t){
- if(!db||!canW){status("閲覧のみのため保存できません");return Promise.resolve(false)}
+ if(!db){status("共有データに接続できていないため保存できません");return}
  const {_id,...rest}=t;status("保存中…");
- return db.collection("tasks").doc(_id).set(clean(rest))
-  .then(()=>{status("保存しました",true);return true})
-  .catch(e=>{status("保存できませんでした："+(e&&e.message?e.message:"権限または通信を確認してください"));return false})}
+ db.collection("tasks").doc(_id).set(clean(rest))
+  .then(()=>status("保存しました",true))
+  .catch(e=>status("保存できませんでした："+errText(e)))}
 function deleteTask(id){
- if(!db||!canW){status("閲覧のみのため削除できません");return}
- db.collection("tasks").doc(id).delete().then(()=>status("削除しました",true)).catch(e=>status("削除できませんでした："+(e&&e.message?e.message:"")))}
+ if(!db){status("共有データに接続できていないため削除できません");return}
+ db.collection("tasks").doc(id).delete().then(()=>status("削除しました",true)).catch(e=>status("削除できませんでした："+errText(e)))}
 function saveCrop(name){
- if(!db||!canW){status("閲覧のみのため保存できません");return}
+ if(!db){status("共有データに接続できていないため保存できません");return}
  const c=CROPS[name];c._id=c._id||newId("c");status("保存中…");
  db.collection("crops").doc(c._id).set({name,sow:c.sow||null,plant:c.plant||null,hs:c.hs||null,he:c.he||null})
-  .then(()=>status("保存しました",true)).catch(e=>status("保存できませんでした："+(e&&e.message?e.message:"")))}
+  .then(()=>status("保存しました",true)).catch(e=>status("保存できませんでした："+errText(e)))}
 
 /* ---------- 計算 ---------- */
 function info(t,d){const a=frac(t,d,false),ach=frac(t,d,true),sm=SM(t),em=EM(t),p=cl((d-sm)/(em-sm)),g=p-ach,days=Math.round(g*(em-sm)/DAY);let s,c,k;
@@ -183,7 +170,7 @@ function cropKeys(){const ks=[...new Set([...T.map(ckey),...Object.keys(CROPS)])
  const first=k=>{const m=T.filter(t=>ckey(t)==k).map(SM);return m.length?Math.min(...m):Infinity};
  return ks.sort((a,b)=>{const ca=CATS.includes(a),cb=CATS.includes(b);if(ca!=cb)return ca?1:-1;return first(a)-first(b)})}
 
-/* ---------- 部品の描画 ---------- */
+/* ---------- 部品 ---------- */
 function itemHTML(t,I,d){const o=I[t._id],open=OPEN.has(t._id),left=t.items.filter(x=>!x.done).length;
  let m;
  if(o.a>=1){const ed=early(t);m=ed?`${Math.abs(ed)}日${ed>0?"早く":"遅れて"}完了`:"予定どおり完了"}
@@ -196,8 +183,8 @@ function itemHTML(t,I,d){const o=I[t._id],open=OPEN.has(t._id),left=t.items.filt
 <div class="lh" data-act="toggle-task" data-id="${t._id}"><span class="pill" style="background:${o.c}">${esc(o.s)}</span><div class="nm2">${esc(t.n)}<span class="tg">${esc(tag)}</span></div><span class="dt">${md(SM(t))}〜${md(ms(t.e))}</span><div class="mini"><i style="width:${o.a*100}%;background:${o.c}"></i><u style="left:${o.p*100}%"></u></div><span class="ms">${m}</span></div>
 ${open?detHTML(t):""}</div>`}
 function detHTML(t){
- const list=t.items.map((x,j)=>`<label class="ck"><input type="checkbox" data-act="cb" data-id="${t._id}" data-j="${j}" ${x.done?"checked":""} ${canW?"":"disabled"}><span class="${x.done?"x":""}">${esc(x.t)}</span>${EDIT&&canW?`<input class="ip ii" data-act="itext" data-id="${t._id}" data-j="${j}" value="${esc(x.t)}"><button class="btn sm" data-act="del-item" data-id="${t._id}" data-j="${j}">×</button>`:""}</label>`).join("");
- const form=EDIT&&canW?`<div class="ef">
+ const list=t.items.map((x,j)=>`<label class="ck"><input type="checkbox" data-act="cb" data-id="${t._id}" data-j="${j}" ${x.done?"checked":""}><span class="${x.done?"x":""}">${esc(x.t)}</span>${EDIT?`<input class="ip ii" data-act="itext" data-id="${t._id}" data-j="${j}" value="${esc(x.t)}"><button class="btn sm" data-act="del-item" data-id="${t._id}" data-j="${j}">×</button>`:""}</label>`).join("");
+ const form=EDIT?`<div class="ef">
 <input class="ip nmi" data-act="field" data-id="${t._id}" data-f="n" value="${esc(t.n)}">
 <select class="ip" data-act="field" data-id="${t._id}" data-f="c">${CATS.map(c=>`<option ${c==t.c?"selected":""}>${c}</option>`).join("")}</select>
 <input class="ip" style="width:90px" data-act="field" data-id="${t._id}" data-f="crop" value="${esc(t.crop||"")}" placeholder="作物（空欄＝全体）">
@@ -228,59 +215,49 @@ function cropBlock(k,d,I){
  let h=`<div class="cr" data-act="toggle-crop" data-k="${esc(k)}"><div class="nm"><span class="dot" style="background:${C[cat]}"></span>${esc(k)}${isC?"":"<small>全体</small>"}</div><div class="tl">${bands}${dia}<div class="ts" style="left:${cl(pc(d),0,100)}%"></div></div><div class="cst" style="color:${col}">${st}</div></div>`;
  if(isC)h+=`<div class="sched">${schedText(cd)}</div>`;
  if(openCrop==k){
-  if(isC&&EDIT&&canW)h+=cropFormHTML(k,cd);
+  if(isC&&EDIT)h+=cropFormHTML(k,cd);
   STAGES.forEach(s=>{const sg=ts.filter(t=>stageOf(t)==s).sort((a,b)=>SM(a)-SM(b));if(!sg.length)return;
    h+=`<div class="grp"><i style="background:${SC[s]}"></i>${s}　${md(Math.min(...sg.map(SM)))}〜${md(Math.max(...sg.map(EM))-DAY)}</div>`+sg.map(t=>itemHTML(t,I,d)).join("")});
   if(!ts.length)h+=`<div class="em">作業がまだありません。</div>`;
-  if(isC&&canW)h+=`<div class="acts"><button class="btn" data-act="add-task-crop" data-k="${esc(k)}">＋ この作物に作業を追加</button></div>`;
+  if(isC)h+=`<div class="acts"><button class="btn" data-act="add-task-crop" data-k="${esc(k)}">＋ この作物に作業を追加</button></div>`;
  }
  return h}
 
 /* ---------- 画面 ---------- */
 function render(){
- const d=T0+(+$("ds").value)*DAY;$("dt").value=iso(d);$("dl").textContent=iso(d).replace(/-/g,"/");
- const I={};let W=0,A=0,P=0,Ach=0,Wall=0,Aall=0,nn=0,dn=0,lt=0,maxOver=0;
- T.forEach(t=>{const o=info(t,d),w=(EM(t)-SM(t))/DAY;I[t._id]=o;Wall+=w;Aall+=o.a*w;
-  if(d>=SM(t)){W+=w;A+=o.a*w;P+=o.p*w;Ach+=Math.min(o.ach,o.p)*w}
-  if((d>=SM(t)&&d<EM(t))||(d>=EM(t)&&o.a<1)){nn++;if(o.a>=1)dn++;else if(o.k=="late")lt++}
-  if(d>=EM(t)&&o.a<1)maxOver=Math.max(maxOver,Math.round((d-ms(t.e))/DAY))});
- const WW=W||1,R=P?Ach/P:null,gap=R==null?0:1-R;
- const col=R==null?"var(--gr)":gap<=.1?"var(--ok)":gap<=.25?"var(--warn)":"var(--bad)";
- $("kR").textContent=R==null?"—":Math.round(R*100)+"%";$("kR").style.color=col;
- $("kRs").textContent=R==null?"基準日までの計画なし":`計画 ${Math.round(P/WW*100)}% ／ 実績 ${Math.round(A/WW*100)}%`;
- $("kRb").style.width=(R==null?0:R*100)+"%";$("kRb").style.background=col;
- $("kL").textContent=lt;$("kLs").textContent=maxOver?`最大 ${maxOver}日超過`:"期限超過を含む";
- $("kN").textContent=nn;$("kNs").textContent=`完了 ${dn}件`;
- const aa=Aall/(Wall||1);$("kA").textContent=Math.round(aa*100)+"%";$("kAb").style.width=(aa*100)+"%";
- $("one").innerHTML=`全体の達成率 <b>${R==null?"—":Math.round(R*100)+"%"}</b>　｜　今やる作業 <b>${nn}件</b>　｜　遅れている作業 <b style="color:var(--bad)">${lt}件</b>`;
- const crops=[...new Set(T.map(t=>t.crop).filter(Boolean))];
- const sel=$("cs");sel.innerHTML=`<option value="">作物：すべて</option>`+crops.map(c=>`<option value="${esc(c)}" ${c==cropSel?"selected":""}>${esc(c)}</option>`).join("");
- document.querySelectorAll(".tabs [data-v]").forEach(b=>b.className=+b.dataset.v==view?"on":"");
- $("ed").className="btn"+(EDIT?" on":"");$("ed").textContent=EDIT?"編集を終える":"編集";
- $("ed").hidden=!canW;$("add").hidden=!canW;
- document.body.classList.toggle("ed",EDIT&&canW);
- const v=$("v");
- if(!loaded){v.innerHTML='<div class="em">データを読み込んでいます。</div>';return}
- if(view==2)v.innerHTML=planView(d,I);
- else if(view==1)v.innerHTML=todoView(d,I);
- else if(view==3)v.innerHTML=listView(d,I);
- else v.innerHTML=matrixView(d,I);
+ try{
+  const d=T0+(+$("ds").value)*DAY;$("dt").value=iso(d);$("dl").textContent=iso(d).replace(/-/g,"/");
+  const I={};let W=0,A=0,P=0,Ach=0,Wall=0,Aall=0,nn=0,dn=0,lt=0;
+  T.forEach(t=>{const o=info(t,d),w=(EM(t)-SM(t))/DAY;I[t._id]=o;Wall+=w;Aall+=o.a*w;
+   if(d>=SM(t)){W+=w;A+=o.a*w;P+=o.p*w;Ach+=Math.min(o.ach,o.p)*w}
+   if((d>=SM(t)&&d<EM(t))||(d>=EM(t)&&o.a<1)){nn++;if(o.a>=1)dn++;else if(o.k=="late")lt++}});
+  const R=P?Ach/P:null;
+  $("one").innerHTML=`全体の達成率 <b>${R==null?"—":Math.round(R*100)+"%"}</b>　｜　今やる作業 <b>${nn}件</b>　｜　遅れている作業 <b style="color:var(--bad)">${lt}件</b>`;
+  const crops=[...new Set(T.map(t=>t.crop).filter(Boolean))];
+  $("cs").innerHTML=`<option value="">作物：すべて</option>`+crops.map(c=>`<option value="${esc(c)}" ${c==cropSel?"selected":""}>${esc(c)}</option>`).join("");
+  document.querySelectorAll(".tabs [data-v]").forEach(b=>b.className=+b.dataset.v==view?"on":"");
+  $("ed").className="btn"+(EDIT?" on":"");$("ed").textContent=EDIT?"編集を終える":"編集";
+  document.body.classList.toggle("ed",EDIT);
+  const v=$("v");
+  if(!loaded){v.innerHTML='<div class="em">データを読み込んでいます。</div>';return}
+  if(view==2)v.innerHTML=planView(d,I);
+  else if(view==1)v.innerHTML=todoView(d,I);
+  else if(view==3)v.innerHTML=listView(d,I);
+  else v.innerHTML=matrixView(d,I);
+ }catch(e){showErr("表示の処理で問題が起きました："+(e&&e.message))}
 }
 function planView(d,I){
- let h="";
- if(canW)h+=`<div class="addc"><input class="ip" id="nc" placeholder="作物名（例：ほうれん草）" size="16"><button class="btn" data-act="add-crop">＋ 作物を追加</button></div>`;
+ let h=`<div class="addc"><input class="ip" id="nc" placeholder="作物名（例：ほうれん草）" size="16"><button class="btn" data-act="add-crop">＋ 作物を追加</button></div>`;
  const keys=cropKeys().filter(k=>!cropSel||k==cropSel);
  keys.forEach(k=>h+=cropBlock(k,d,I));
  if(!keys.length)h+='<div class="em">作業がまだありません。「＋ 作業を追加」から登録できます。</div>';
  return h}
 function todoView(d,I){
  const sec=(t,s,arr)=>arr.length?`<div class="hd">${t} <small>${s}</small></div>`+arr.map(x=>itemHTML(x,I,d)).join(""):"";
- const all=T.slice();
- const late=all.filter(t=>I[t._id].k=="late"&&I[t._id].a<1).sort((a,b)=>EM(a)-EM(b));
- const soon=all.filter(t=>I[t._id].k=="soon"&&SM(t)-d<=14*DAY).sort((a,b)=>SM(a)-SM(b));
- const now=all.filter(t=>d>=SM(t)&&d<EM(t)&&I[t._id].a<1&&I[t._id].k!="late");
- const h=sec("遅れ・期限超過","期限の早いものから",late)+sec("まもなく開始","14日以内",soon)+sec("進行中","基準日が作業期間の中にあるもの",now);
- return h||'<div class="em">この日に要対応の作業はありません。</div>'}
+ const late=T.filter(t=>I[t._id].k=="late"&&I[t._id].a<1).sort((a,b)=>EM(a)-EM(b));
+ const soon=T.filter(t=>I[t._id].k=="soon"&&SM(t)-d<=14*DAY).sort((a,b)=>SM(a)-SM(b));
+ const now=T.filter(t=>d>=SM(t)&&d<EM(t)&&I[t._id].a<1&&I[t._id].k!="late");
+ return (sec("遅れ・期限超過","期限の早いものから",late)+sec("まもなく開始","14日以内",soon)+sec("進行中","基準日が作業期間の中にあるもの",now))||'<div class="em">この日に要対応の作業はありません。</div>'}
 function listView(d,I){
  const all=T.slice().sort((a,b)=>SM(a)-SM(b));
  if(!all.length)return '<div class="em">作業がありません。「＋ 作業を追加」から登録できます。</div>';
@@ -303,7 +280,7 @@ function matrixView(d,I){
  if(!keys.length)h='<div class="em">作物がまだありません。</div>';
  return h}
 
-/* ---------- 操作（追加・編集・削除） ---------- */
+/* ---------- 操作 ---------- */
 function setField(t,f,val){switch(f){
  case"n":t.n=val;break;case"c":t.c=val;break;case"crop":t.crop=val.trim();break;
  case"run":t.run=val?String(val):"";break;case"stage":t.stage=val;break;case"ty":t.ty=val;break;
@@ -312,38 +289,44 @@ function addTask(extra){
  const id=newId("t"),today=iso(Date.now()),end=iso(Date.now()+14*DAY);
  const t=Object.assign({_id:id,c:"共通",n:"新しい作業",crop:"",run:"",d:"",s:today,e:end,ty:"f",items:[{t:"やることを入力",done:false,at:null}],fin:null},extra);
  T.push(t);OPEN.add(id);EDIT=true;saveTask(t);render();return t}
+function taskOf(el){return T.find(x=>x._id==el.dataset.id)}
 
 document.addEventListener("click",e=>{
- const el=e.target.closest("[data-act]");if(!el)return;
- const a=el.dataset.act,t=el.dataset.id?T.find(x=>x._id==el.dataset.id):null;
- if(a=="toggle-task"){OPEN.has(t._id)?OPEN.delete(t._id):OPEN.add(t._id);render();return}
- if(a=="toggle-crop"){openCrop=openCrop==el.dataset.k?"":el.dataset.k;render();return}
- if(a=="add-item"&&t){t.items.push({t:"新しいやること",done:false,at:null});setFin(t);saveTask(t);render();return}
- if(a=="del-item"&&t){t.items.splice(+el.dataset.j,1);setFin(t);saveTask(t);render();return}
- if(a=="del-task"&&t){if(armed!=t._id){armed=t._id;render();setTimeout(()=>{if(armed==t._id){armed="";render()}},4000);return}
-  armed="";T=T.filter(x=>x!==t);OPEN.delete(t._id);deleteTask(t._id);render();return}
- if(a=="add-task-crop"){addTask({c:"野菜",crop:el.dataset.k});return}
- if(a=="add-crop"){const n=($("nc")||{}).value?.trim();if(!n)return;if(!CROPS[n])CROPS[n]={name:n};saveCrop(n);openCrop=n;render();return}
+ try{
+  const el=e.target.closest("[data-act]");if(!el)return;
+  const a=el.dataset.act,t=el.dataset.id?taskOf(el):null;
+  if(a=="toggle-task"&&t){OPEN.has(t._id)?OPEN.delete(t._id):OPEN.add(t._id);render();return}
+  if(a=="toggle-crop"){openCrop=openCrop==el.dataset.k?"":el.dataset.k;render();return}
+  if(a=="add-item"&&t){t.items.push({t:"新しいやること",done:false,at:null});setFin(t);saveTask(t);render();return}
+  if(a=="del-item"&&t){t.items.splice(+el.dataset.j,1);setFin(t);saveTask(t);render();return}
+  if(a=="del-task"&&t){
+   if(armed!=t._id){armed=t._id;render();setTimeout(()=>{if(armed==t._id){armed="";render()}},4000);return}
+   armed="";T=T.filter(x=>x!==t);OPEN.delete(t._id);deleteTask(t._id);render();return}
+  if(a=="add-task-crop"){addTask({c:"野菜",crop:el.dataset.k});return}
+  if(a=="add-crop"){const n=(document.getElementById("nc")||{value:""}).value.trim();if(!n){status("作物名を入力してください");return}
+   if(!CROPS[n])CROPS[n]={name:n};saveCrop(n);openCrop=n;render();return}
+ }catch(err){showErr(err.message)}
 });
 document.addEventListener("change",e=>{
- const el=e.target.closest("[data-act]");if(!el)return;
- const a=el.dataset.act,t=el.dataset.id?T.find(x=>x._id==el.dataset.id):null;
- if(a=="cb"&&t){const j=+el.dataset.j,x=t.items[j];x.done=el.checked;x.at=el.checked?iso(Date.now()):null;setFin(t);saveTask(t);render();return}
- if(a=="itext"&&t){t.items[+el.dataset.j].t=el.value;saveTask(t);render();return}
- if(a=="field"&&t){setField(t,el.dataset.f,el.value);
-  if(el.dataset.f=="s"||el.dataset.f=="e"){if(!el.value)return}
-  saveTask(t);render();return}
- if(a=="crop-date"){const k=el.dataset.k;CROPS[k]=CROPS[k]||{name:k};CROPS[k][el.dataset.f]=el.value||null;saveCrop(k);render();return}
+ try{
+  const el=e.target.closest("[data-act]");if(!el)return;
+  const a=el.dataset.act,t=el.dataset.id?taskOf(el):null;
+  if(a=="cb"&&t){const x=t.items[+el.dataset.j];x.done=el.checked;x.at=el.checked?iso(Date.now()):null;setFin(t);saveTask(t);render();return}
+  if(a=="itext"&&t){t.items[+el.dataset.j].t=el.value;saveTask(t);render();return}
+  if(a=="field"&&t){if((el.dataset.f=="s"||el.dataset.f=="e")&&!el.value)return;setField(t,el.dataset.f,el.value);saveTask(t);render();return}
+  if(a=="crop-date"){const k=el.dataset.k;CROPS[k]=CROPS[k]||{name:k};CROPS[k][el.dataset.f]=el.value||null;saveCrop(k);render();return}
+ }catch(err){showErr(err.message)}
 });
 $("cs").onchange=e=>{cropSel=e.target.value;render()};
 document.querySelectorAll(".tabs [data-v]").forEach(b=>b.onclick=()=>{view=+b.dataset.v;render()});
 $("ed").onclick=()=>{EDIT=!EDIT;render()};
-$("add").onclick=()=>{if(!canW){status("閲覧のみのため追加できません");return}view=3;addTask({})};
+$("add").onclick=()=>{view=3;addTask({})};
 $("ds").oninput=()=>render();
 $("dt").onchange=e=>{const x=Date.parse(e.target.value+"T00:00:00Z");if(!isNaN(x))$("ds").value=cl(Math.round((x-T0)/DAY),0,364);render()};
 $("ds").value=cl(Math.floor((Date.now()-T0)/DAY),0,364);
 
-/* 画面の入力中は再描画しない（入力内容を消さないため） */
+/* 入力中は再描画しない */
+let pending=false;
 $("v").addEventListener("focusout",()=>{if(pending){pending=false;render()}});
 function requestRender(){const a=document.activeElement;if(a&&$("v").contains(a)&&(a.tagName=="INPUT"||a.tagName=="TEXTAREA")){pending=true;return}render()}
 
@@ -351,16 +334,13 @@ function requestRender(){const a=document.activeElement;if(a&&$("v").contains(a)
 async function start(){
  try{db=await claude.use("db")}catch(e){db=null}
  if(!db){status("共有データに接続できません。閲覧のみの表示です。");loaded=true;render();return}
- try{const user=await claude.use("user");canW=user?(await user.can("data.write"))!==false:true}catch(e){canW=true}
- const timer=setTimeout(()=>{if(!loaded)status("データにまだ接続できません。しばらくしてから再度開いてください。")},10000);
+ try{const user=await claude.use("user");if(user&&(await user.can("data.write"))===false){canW=false;status("閲覧のみの権限です。変更は保存されません。")}}catch(e){}
  db.collection("tasks").onSnapshot(snap=>{
   T=snap.docs.map(x=>({...x.data(),_id:x.id})).sort((a,b)=>(a.s>b.s?1:a.s<b.s?-1:0));
-  loaded=true;clearTimeout(timer);
-  if(!T.length)status("まだ作業がありません。「＋ 作業を追加」から登録できます。");
-  requestRender();
- },()=>{clearTimeout(timer);status("データの読み込みに失敗しました。")});
- db.collection("crops").onSnapshot(snap=>{CROPS={};snap.docs.forEach(x=>{const d=x.data();CROPS[d.name]={...d,_id:x.id}});requestRender()});
- if(!canW)status("閲覧のみの表示です（追加・編集・削除はできません）");
+  loaded=true;requestRender();
+ },e=>showErr("作業データの読み込みに失敗しました："+errText(e)));
+ db.collection("crops").onSnapshot(snap=>{CROPS={};snap.docs.forEach(x=>{const d=x.data();CROPS[d.name]={...d,_id:x.id}});requestRender()},e=>showErr("作物データの読み込みに失敗しました"));
+ if(T.length==0)status("");
 }
 render();
 start();
