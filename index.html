@@ -24,7 +24,7 @@ h1{font-size:1.05rem;margin:0}
 .btn.sm{padding:0 5px;font-size:.7rem}
 .ip{font:inherit;font-size:.74rem;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx)}
 #sv{font-size:.74rem;color:var(--mu);min-height:1.2em;margin:5px 0}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 8px}
+.kpis{display:none}
 @media(max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
 .kc{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px}
 .kc .l{font-size:.68rem;color:var(--mu)}
@@ -32,7 +32,9 @@ h1{font-size:1.05rem;margin:0}
 .kc .s{font-size:.68rem;color:var(--mu)}
 .mb{height:5px;background:var(--track);border-radius:9px;overflow:hidden;margin-top:4px}
 .mb i{display:block;height:100%;transition:width .8s}
-.sum{font-size:.8rem;padding:7px 10px;border-left:3px solid var(--ok);background:var(--card);border-radius:8px;margin-bottom:8px;line-height:1.65}
+.sum{display:none;font-size:.8rem;padding:7px 10px;border-left:3px solid var(--ok);background:var(--card);border-radius:8px;margin-bottom:8px;line-height:1.65}
+.one{font-size:.9rem;padding:8px 12px;background:var(--card);border:1px solid var(--bd);border-radius:10px;margin:6px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.one b{font-weight:800}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);margin-bottom:8px;align-items:center;flex-wrap:wrap}
 .tabs button{font:inherit;font-size:.8rem;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;color:var(--mu);cursor:pointer}
 .tabs button.on{color:var(--tx);border-bottom-color:var(--tx)}
@@ -112,6 +114,7 @@ h1{font-size:1.05rem;margin:0}
 </div>
 <div class="sum" id="sum"></div>
 
+<div class="one" id="one"></div>
 <div class="tabs">
 <button data-v="2" class="on">年間計画</button>
 <button data-v="1">要対応</button>
@@ -249,7 +252,7 @@ function render(){
  $("kL").textContent=lt;$("kLs").textContent=maxOver?`最大 ${maxOver}日超過`:"期限超過を含む";
  $("kN").textContent=nn;$("kNs").textContent=`完了 ${dn}件`;
  const aa=Aall/(Wall||1);$("kA").textContent=Math.round(aa*100)+"%";$("kAb").style.width=(aa*100)+"%";
- $("sum").innerHTML=R==null?"基準日までに計画された作業はありません。":`基準日時点で計画の <b>${Math.round(P/WW*100)}%</b> を進める予定で、期限内に <b>${Math.round(Ach/WW*100)}%</b> を終えています（達成率 ${Math.round(R*100)}%）。遅れている作業は <b>${lt}件</b>${maxOver?"、最大 "+maxOver+"日超過":""}です。`;
+ $("one").innerHTML=`全体の達成率 <b>${R==null?"—":Math.round(R*100)+"%"}</b>　｜　今やる作業 <b>${nn}件</b>　｜　遅れている作業 <b style="color:var(--bad)">${lt}件</b>`;
  const crops=[...new Set(T.map(t=>t.crop).filter(Boolean))];
  const sel=$("cs");sel.innerHTML=`<option value="">作物：すべて</option>`+crops.map(c=>`<option value="${esc(c)}" ${c==cropSel?"selected":""}>${esc(c)}</option>`).join("");
  document.querySelectorAll(".tabs [data-v]").forEach(b=>b.className=+b.dataset.v==view?"on":"");
