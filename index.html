@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>農業 年間計画 進捗</title>
-<meta name="claude:search" content="農業の年間計画の進捗を管理する単独で動くページ。全体の達成率、今やる作業、遅れている作業を1行で示し、作物ごとの播種・定植・収穫の流れと作業一覧を表示する。作業・作物の追加、編集、削除ができ、データはブラウザ内に保存され、書き出しと読み込みができる。工程管理・栽培計画に似ている。">
+<meta name="claude:search" content="農業の年間計画の進捗ボード。全体の達成率、今やる作業、遅れている作業を1行で示し、作物ごとの播種・定植・収穫の流れと作業一覧を表示する。作業・作物の追加、編集、削除ができる。工程管理・栽培計画に似ている。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f5f6f1;--card:#fff;--tx:#1d261a;--mu:#6c7565;--bd:#e3e6dc;--ok:#3d9a55;--warn:#d6a01a;--bad:#d4493b;--gr:#9ca393;--blu:#3a7fb6;--veg:#e0832a;--track:#eceee5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -67,8 +67,6 @@ h1{font-size:1.05rem;margin:0}
 .acts{margin:6px 0 4px}
 .em{color:var(--mu);font-size:.78rem;padding:8px 2px}
 .note{font-size:.7rem;color:var(--mu);margin-top:8px;line-height:1.6}
-.data{margin-top:12px;font-size:.78rem;color:var(--mu)}
-.data textarea{width:100%;min-height:90px;font:12px/1.4 ui-monospace,monospace;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px;margin:6px 0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 .mx{overflow-x:auto;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
 .mx table{border-collapse:collapse;width:100%;min-width:920px;font-size:.7rem}
@@ -88,7 +86,7 @@ h1{font-size:1.05rem;margin:0}
 <body>
 <div class="wrap">
 <div class="top">
-<div><h1>農業 年間計画 進捗</h1><div class="sub">データはこのブラウザ内に保存されます。他の人と共有するには、下の「データ」から書き出して渡してください。</div></div>
+<div><h1>農業 年間計画 進捗</h1><div class="sub">試用版：変更はこのブラウザの中に保存されます。他の人とは共有されません。</div></div>
 <div class="tools">
 <input type="date" id="dt" class="ip">
 <input type="range" id="ds" min="0" max="364">
@@ -108,15 +106,59 @@ h1{font-size:1.05rem;margin:0}
 </div>
 <div id="v"></div>
 <div class="note">達成率は、基準日までに計画した作業のうち期限内に終えた割合です。期限後に終えた分は含めず、計画より先行しても100％を超えません。斜線は目安型（天候や発生で時期を決める作業）です。</div>
-<details class="data"><summary>データの書き出し・読み込み</summary>
-<textarea id="dx" placeholder="書き出した内容がここに表示されます。他の人から受け取ったデータを貼り付けて「読み込む」を押すと置き換わります。"></textarea>
-<button class="btn" id="exp">書き出す</button>
-<button class="btn danger" id="imp">読み込む（現在のデータを置き換え）</button>
-<button class="btn" id="reset">初期データに戻す</button>
-</details>
 </div>
 
 <script>
+window.onerror=(m)=>{const e=document.getElementById("sv");if(e){e.textContent="エラー："+m;e.style.color="#d4493b"}};
+/* 初期データ：[分類, 作業名, 作物, 回, 開始, 終了, 種別(f=期日型, v=目安型), やること, 完了数, 完了日] */
+const SEED_TASKS=[
+["共通","年間計画・資材発注","","","2026-01-05","2026-02-28","f","作付け計画の確定/種苗の発注/肥料・農薬の発注/資材の在庫確認",4,"2026-02-23"],
+["共通","機械整備","","","2026-02-15","2026-03-25","f","トラクター点検/田植機・管理機の整備/消耗品の交換",3,"2026-03-23"],
+["稲作","土づくり・堆肥散布","","","2026-03-01","2026-03-31","f","堆肥の搬入/散布/耕起",3,"2026-03-30"],
+["野菜","圃場準備","トマト","","2026-03-15","2026-04-10","f","施肥/畝立て/マルチ張り",3,"2026-04-10"],
+["野菜","育苗","トマト","","2026-03-20","2026-04-10","f","播種/出芽管理/温度・潅水管理/苗の硬化",4,"2026-04-10"],
+["稲作","種もみ準備・浸種","","","2026-04-01","2026-04-20","f","塩水選/種子消毒/浸種",3,"2026-04-16"],
+["野菜","定植","トマト","","2026-04-11","2026-05-20","f","苗の受け取り/定植/防寒・潅水/活着確認",3,""],
+["稲作","育苗","","","2026-04-15","2026-05-15","f","播種/出芽管理/温度・潅水管理/苗の硬化",4,"2026-05-13"],
+["稲作","代かき・田植え","","","2026-05-10","2026-06-05","f","畦塗り/入水/代かき/田植え/補植",5,"2026-06-06"],
+["稲作","水管理・追肥","","","2026-06-01","2026-08-15","f","活着肥/中干し/穂肥/間断潅水",4,"2026-08-15"],
+["稲作","草刈り","畦畔","1","2026-06-15","2026-06-30","v","草刈り/畦の状態確認",1,""],
+["稲作","草刈り","畦畔","2","2026-07-20","2026-07-31","v","草刈り/畦の状態確認",0,""],
+["稲作","草刈り","畦畔","3","2026-08-20","2026-08-31","v","草刈り/畦の状態確認",0,""],
+["稲作","病害虫防除","","","2026-06-15","2026-09-10","v","発生の確認/防除1回目/防除2回目",1,""],
+["野菜","夏野菜 収穫","トマト","","2026-06-15","2026-09-15","f","収穫開始/出荷先の確認/追肥・整枝/収穫終了・片付け",4,"2026-09-14"],
+["野菜","圃場準備","白菜","","2026-08-01","2026-08-19","f","施肥/畝立て",2,"2026-08-19"],
+["野菜","播種・定植","白菜","","2026-08-20","2026-10-10","f","畝の準備/播種/定植/防虫ネット",4,"2026-10-08"],
+["稲作","収穫・乾燥調製","","","2026-09-05","2026-10-25","f","刈り時期の見極め/刈り取り/乾燥/籾すり・袋詰め",4,"2026-10-25"],
+["稲作","出荷・販売","","","2026-10-10","2026-12-25","f","米の検査/出荷/精算/在庫確認",1,""],
+["野菜","収穫","白菜","","2026-10-25","2026-12-20","f","収穫開始/霜対策/出荷/収穫終了",2,""],
+["共通","土壌分析","","","2026-11-01","2026-11-30","f","採土/分析依頼/結果確認/施肥設計",0,""],
+["共通","決算・来期計画","","","2026-12-01","2026-12-31","f","帳簿整理/決算/反省会/来期計画案",0,""],
+["野菜","圃場準備","スイートコーン","","2026-04-01","2026-04-20","f","堆肥散布/畝立て/マルチ張り",3,"2026-04-20"],
+["野菜","播種・育苗","スイートコーン","","2026-04-10","2026-05-05","f","播種/出芽管理/苗の硬化",3,"2026-05-05"],
+["野菜","定植","スイートコーン","","2026-05-10","2026-05-20","f","定植/潅水/活着確認",2,""],
+["野菜","追肥・潅水","スイートコーン","","2026-06-01","2026-07-15","f","追肥/潅水/雄穂の確認",2,""],
+["野菜","害虫防除","スイートコーン","","2026-06-10","2026-08-10","v","発生の確認/防除",1,""],
+["野菜","収穫","スイートコーン","","2026-07-20","2026-08-20","f","収穫/選別/出荷",1,""],
+["野菜","片付け","スイートコーン","","2026-08-21","2026-09-10","f","残渣の搬出/耕起",0,""],
+["野菜","圃場準備","サツマイモ","","2026-04-20","2026-05-10","f","元肥/畝立て/マルチ張り",2,""],
+["野菜","定植","サツマイモ","","2026-05-15","2026-06-05","f","苗の準備/植え付け/活着確認",3,"2026-06-05"],
+["野菜","追肥・潅水","サツマイモ","","2026-06-10","2026-08-31","f","つる返し/潅水/除草",2,""],
+["野菜","害虫防除","サツマイモ","","2026-07-01","2026-09-20","v","発生の確認/防除",1,""],
+["野菜","収穫","サツマイモ","","2026-10-01","2026-10-31","f","掘り取り/乾燥/選別/出荷",0,""],
+["野菜","片付け","サツマイモ","","2026-11-01","2026-11-15","f","残渣の搬出/耕起",0,""]
+];
+const SEED_CROPS={"スイートコーン":{sow:"2026-04-10",plant:"2026-05-10",hs:"2026-07-20",he:"2026-08-20"},"サツマイモ":{sow:null,plant:"2026-05-15",hs:"2026-10-01",he:"2026-10-31"},"トマト":{sow:"2026-03-20",plant:"2026-04-11",hs:"2026-06-15",he:"2026-09-15"},"白菜":{sow:"2026-08-20",plant:"2026-09-15",hs:"2026-10-25",he:"2026-12-20"}};
+
+/* ---------- 保存（このブラウザ内） ---------- */
+const KEY="farm-progress-browser-v1";
+const seedTasks=()=>SEED_TASKS.map(([c,n,crop,run,s,e,ty,it,k,fin],i)=>({_id:"s"+i,c,n,crop,run,d:"",s,e,ty:ty==="v"?"v":"f",items:it.split("/").map((t,j)=>({t,done:j<k,at:null})),fin:fin||null}));
+let DATA=null;try{DATA=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){DATA=null}
+let T=(DATA&&Array.isArray(DATA.tasks))?DATA.tasks:seedTasks();
+let CROPS=(DATA&&DATA.crops)?DATA.crops:JSON.parse(JSON.stringify(SEED_CROPS));
+function persist(msg){try{localStorage.setItem(KEY,JSON.stringify({tasks:T,crops:CROPS}));status(msg||"保存しました",true)}catch(e){status("このブラウザには保存できませんでした（保存領域が使えません）")}}
+
+/* ---------- 共通の計算 ---------- */
 const DAY=864e5,T0=Date.UTC(2026,0,1);
 const $=i=>document.getElementById(i),cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const C={"稲作":"#5b9a3c","野菜":"#e0832a","共通":"#3a7fb6"},CATS=Object.keys(C);
@@ -133,66 +175,14 @@ const atOf=(x,t)=>x.at||t.s;
 const frac=(t,d,cap)=>{if(!t.items.length)return 0;const dk=iso(d),k=cap&&t.e<dk?t.e:dk;return t.items.filter(x=>x.done&&atOf(x,t)<=k).length/t.items.length};
 const setFin=t=>{const all=t.items.length>0&&t.items.every(x=>x.done);if(all){if(!t.fin)t.fin=iso(Date.now())}else t.fin=null};
 const early=t=>t.fin?Math.round((ms(t.e)-ms(t.fin))/DAY):0;
-const clone=o=>JSON.parse(JSON.stringify(o));
-
-/* 初期データ: [種類, 作業名, 作物, 回, 開始, 終了, やること(/区切り), 完了数, 早く終えた日数] */
-const SEED=[
-["共通","年間計画・資材発注","","","2026-01-05","2026-02-28","作付け計画の確定/種苗の発注/肥料・農薬の発注/資材の在庫確認",4,5],
-["共通","機械整備","","","2026-02-15","2026-03-25","トラクター点検/田植機・管理機の整備/消耗品の交換",3,2],
-["稲作","土づくり・堆肥散布","","","2026-03-01","2026-03-31","堆肥の搬入/散布/耕起",3,1],
-["野菜","圃場準備","トマト","","2026-03-15","2026-04-10","施肥/畝立て/マルチ張り",3,0],
-["野菜","育苗","トマト","","2026-03-20","2026-04-10","播種/出芽管理/温度・潅水管理/苗の硬化",4,0],
-["稲作","種もみ準備・浸種","","","2026-04-01","2026-04-20","塩水選/種子消毒/浸種",3,4],
-["野菜","定植","トマト","","2026-04-11","2026-05-20","苗の受け取り/定植/防寒・潅水/活着確認",3,0],
-["稲作","育苗","","","2026-04-15","2026-05-15","播種/出芽管理/温度・潅水管理/苗の硬化",4,2],
-["稲作","代かき・田植え","","","2026-05-10","2026-06-05","畦塗り/入水/代かき/田植え/補植",5,-1],
-["稲作","水管理・追肥","","","2026-06-01","2026-08-15","活着肥/中干し/穂肥/間断潅水",4,0],
-["稲作","草刈り","畦畔","1","2026-06-15","2026-06-30","草刈り/畦の状態確認",1,0],
-["稲作","草刈り","畦畔","2","2026-07-20","2026-07-31","草刈り/畦の状態確認",0,0],
-["稲作","草刈り","畦畔","3","2026-08-20","2026-08-31","草刈り/畦の状態確認",0,0],
-["稲作","病害虫防除","","","2026-06-15","2026-09-10","発生の確認/防除1回目/防除2回目",1,0],
-["野菜","夏野菜 収穫","トマト","","2026-06-15","2026-09-15","収穫/出荷先の確認/追肥・整枝/収穫終了・片付け",4,1],
-["野菜","圃場準備","白菜","","2026-08-01","2026-08-19","施肥/畝立て",2,0],
-["野菜","播種・定植","白菜","","2026-08-20","2026-10-10","畝の準備/播種/定植/防虫ネット",4,2],
-["稲作","収穫・乾燥調製","","","2026-09-05","2026-10-25","刈り時期の見極め/刈り取り/乾燥/籾すり・袋詰め",4,0],
-["稲作","出荷・販売","","","2026-10-10","2026-12-25","米の検査/出荷/精算/在庫確認",1,0],
-["野菜","収穫","白菜","","2026-10-25","2026-12-20","収穫開始/霜対策/出荷/収穫終了",2,0],
-["共通","土壌分析","","","2026-11-01","2026-11-30","採土/分析依頼/結果確認/施肥設計",0,0],
-["共通","決算・来期計画","","","2026-12-01","2026-12-31","帳簿整理/決算/反省会/来期計画案",0,0],
-["野菜","圃場準備","スイートコーン","","2026-04-01","2026-04-20","堆肥散布/畝立て/マルチ張り",3,0],
-["野菜","播種・育苗","スイートコーン","","2026-04-10","2026-05-05","播種/出芽管理/苗の硬化",3,0],
-["野菜","定植","スイートコーン","","2026-05-10","2026-05-20","定植/潅水/活着確認",2,0],
-["野菜","追肥・潅水","スイートコーン","","2026-06-01","2026-07-15","追肥/潅水/雄穂の確認",2,0],
-["野菜","害虫防除","スイートコーン","","2026-06-10","2026-08-10","発生の確認/防除",1,0],
-["野菜","収穫","スイートコーン","","2026-07-20","2026-08-20","収穫/選別/出荷",1,0],
-["野菜","片付け","スイートコーン","","2026-08-21","2026-09-10","残渣の搬出/耕起",0,0],
-["野菜","圃場準備","サツマイモ","","2026-04-20","2026-05-10","元肥/畝立て/マルチ張り",2,0],
-["野菜","定植","サツマイモ","","2026-05-15","2026-06-05","苗の準備/植え付け/活着確認",3,0],
-["野菜","追肥・潅水","サツマイモ","","2026-06-10","2026-08-31","つる返し/潅水/除草",2,0],
-["野菜","害虫防除","サツマイモ","","2026-07-01","2026-09-20","発生の確認/防除",1,0],
-["野菜","収穫","サツマイモ","","2026-10-01","2026-10-31","掘り取り/乾燥/選別/出荷",0,0],
-["野菜","片付け","サツマイモ","","2026-11-01","2026-11-15","残渣の搬出/耕起",0,0]
-];
-const SEED_CROPS={"スイートコーン":{sow:"2026-04-10",plant:"2026-05-10",hs:"2026-07-20",he:"2026-08-20"},"サツマイモ":{sow:null,plant:"2026-05-15",hs:"2026-10-01",he:"2026-10-31"},"トマト":{sow:"2026-03-20",plant:"2026-04-11",hs:"2026-06-15",he:"2026-09-15"},"白菜":{sow:"2026-08-20",plant:"2026-09-15",hs:"2026-10-25",he:"2026-12-20"}};
-function fromSeed(){return SEED.map(([c,n,crop,run,s,e,it,k,early0])=>{const parts=it.split("/"),N=parts.length;
- const items=parts.map((t,j)=>({t,done:j<k,at:j<k?iso(ms(s)+(j+1)/N*(ms(e)-ms(s))):null}));
- const task={_id:newId("t"),c,n,crop,run,d:"",s,e,ty:/草刈り|防除/.test(n)?"v":"f",items,fin:k>=N?iso(ms(e)-early0*DAY):null};return task})}
-
-/* ---------- 保存（このブラウザ内） ---------- */
-const KEY="farm-plan-standalone-v1";
-let T=[],CROPS={},view=2,cropSel="",openCrop="",armed="",EDIT=false;
-const OPEN=new Set();
 function status(msg,ok){const e=$("sv");e.textContent=msg;e.style.color=ok?"var(--ok)":"var(--mu)";
  if(ok)setTimeout(()=>{if($("sv").textContent==msg)$("sv").textContent=""},1500)}
-function persist(msg){
- try{localStorage.setItem(KEY,JSON.stringify({tasks:T,crops:CROPS}));if(msg)status(msg,true)}
- catch(e){status("保存できませんでした。このブラウザでは保存領域が使えません。書き出しで内容を控えてください。")}}
-function loadAll(){
- try{const j=JSON.parse(localStorage.getItem(KEY)||"null");if(j&&Array.isArray(j.tasks)){T=j.tasks;CROPS=j.crops||{};return}}catch(e){}
- T=fromSeed();CROPS=clone(SEED_CROPS);persist("");
-}
 
-/* ---------- 計算 ---------- */
+/* ---------- 状態 ---------- */
+let view=2,cropSel="",openCrop="",armed="",EDIT=false;
+const OPEN=new Set();
+T.sort((a,b)=>(a.s>b.s?1:a.s<b.s?-1:0));
+
 function info(t,d){const a=frac(t,d,false),ach=frac(t,d,true),sm=SM(t),em=EM(t),p=cl((d-sm)/(em-sm)),g=p-ach,days=Math.round(g*(em-sm)/DAY);let s,c,k;
  if(a>=1){const ed=early(t);k="done";
   if(ed>0){s=ed+"日早く完了";c="var(--blu)"}else if(ed<0){s=(-ed)+"日遅れ完了";c="var(--bad)"}else{s="予定どおり完了";c="var(--ok)"}}
@@ -208,7 +198,7 @@ function cropKeys(){const ks=[...new Set([...T.map(ckey),...Object.keys(CROPS)])
  return ks.sort((a,b)=>{const ca=CATS.includes(a),cb=CATS.includes(b);if(ca!=cb)return ca?1:-1;return first(a)-first(b)})}
 
 /* ---------- 部品 ---------- */
-function itemHTML(t,I,d){const o=I[t._id],open=OPEN.has(t._id),left=t.items.filter(x=>!x.done).length;
+function itemHTML(t,I,d){const o=I[t._id],open=OPEN.has(t._id)||EDIT,left=t.items.filter(x=>!x.done).length;
  let m;
  if(o.a>=1){const ed=early(t);m=ed?`${Math.abs(ed)}日${ed>0?"早く":"遅れて"}完了`:"予定どおり完了"}
  else if(o.k=="soon")m=Math.round((SM(t)-d)/DAY)+"日後に開始";
@@ -264,7 +254,7 @@ function cropBlock(k,d,I){
 function render(){
  const d=T0+(+$("ds").value)*DAY;$("dt").value=iso(d);$("dl").textContent=iso(d).replace(/-/g,"/");
  const I={};let W=0,A=0,P=0,Ach=0,nn=0,lt=0;
- T.forEach(t=>{const o=info(t,d);I[t._id]=o;const w=(EM(t)-SM(t))/DAY;
+ T.forEach(t=>{const o=info(t,d),w=(EM(t)-SM(t))/DAY;I[t._id]=o;
   if(d>=SM(t)){W+=w;A+=o.a*w;P+=o.p*w;Ach+=Math.min(o.ach,o.p)*w}
   if((d>=SM(t)&&d<EM(t))||(d>=EM(t)&&o.a<1)){nn++;if(o.a<1&&o.k=="late")lt++}});
  const R=P?Ach/P:null;
@@ -314,7 +304,7 @@ function matrixView(d,I){
  if(!keys.length)h='<div class="em">作物がまだありません。</div>';
  return h}
 
-/* ---------- 操作 ---------- */
+/* ---------- 操作（追加・編集・削除はすべて即保存） ---------- */
 function setField(t,f,val){switch(f){
  case"n":t.n=val;break;case"c":t.c=val;break;case"crop":t.crop=val.trim();break;
  case"run":t.run=val?String(val):"";break;case"stage":t.stage=val;break;case"ty":t.ty=val;break;
@@ -322,19 +312,19 @@ function setField(t,f,val){switch(f){
 function addTask(extra){
  const id=newId("t"),today=iso(Date.now()),end=iso(Date.now()+14*DAY);
  const t=Object.assign({_id:id,c:"共通",n:"新しい作業",crop:"",run:"",d:"",s:today,e:end,ty:"f",items:[{t:"やることを入力",done:false,at:null}],fin:null},extra);
- T.push(t);OPEN.add(id);EDIT=true;persist("作業を追加しました");render();return t}
+ T.push(t);T.sort((a,b)=>(a.s>b.s?1:a.s<b.s?-1:0));OPEN.add(id);EDIT=true;persist("作業を追加しました");render();return t}
 const taskOf=el=>T.find(x=>x._id==el.dataset.id);
 
-document.addEventListener("click",e=>{
+document.addEventListener("click",e=>{const tb=e.target.closest("[data-v]");if(tb&&tb.closest(".tabs")){view=+tb.dataset.v;render();return}if(e.target.closest("#ed")){EDIT=!EDIT;render();return}if(e.target.closest("#add")){view=3;addTask({});return}
  const el=e.target.closest("[data-act]");if(!el)return;
  const a=el.dataset.act,t=el.dataset.id?taskOf(el):null;
  if(a=="toggle-task"&&t){OPEN.has(t._id)?OPEN.delete(t._id):OPEN.add(t._id);render();return}
  if(a=="toggle-crop"){openCrop=openCrop==el.dataset.k?"":el.dataset.k;render();return}
- if(a=="add-item"&&t){t.items.push({t:"新しいやること",done:false,at:null});setFin(t);persist("保存しました");render();return}
- if(a=="del-item"&&t){t.items.splice(+el.dataset.j,1);setFin(t);persist("保存しました");render();return}
+ if(a=="add-item"&&t){t.items.push({t:"新しいやること",done:false,at:null});setFin(t);persist("やることを追加しました");render();return}
+ if(a=="del-item"&&t){t.items.splice(+el.dataset.j,1);setFin(t);persist("やることを削除しました");render();return}
  if(a=="del-task"&&t){
   if(armed!=t._id){armed=t._id;render();setTimeout(()=>{if(armed==t._id){armed="";render()}},4000);return}
-  armed="";T=T.filter(x=>x!==t);OPEN.delete(t._id);persist("削除しました");render();return}
+  armed="";T=T.filter(x=>x!==t);OPEN.delete(t._id);persist("作業を削除しました");render();return}
  if(a=="add-task-crop"){addTask({c:"野菜",crop:el.dataset.k});return}
  if(a=="add-crop"){const n=$("nc").value.trim();if(!n){status("作物名を入力してください");return}
   if(!CROPS[n])CROPS[n]={sow:null,plant:null,hs:null,he:null};openCrop=n;persist("作物を追加しました");render();return}
@@ -342,22 +332,17 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{
  const el=e.target.closest("[data-act]");if(!el)return;
  const a=el.dataset.act,t=el.dataset.id?taskOf(el):null;
- if(a=="cb"&&t){const x=t.items[+el.dataset.j];x.done=el.checked;x.at=el.checked?iso(Date.now()):null;setFin(t);persist("保存しました");render();return}
- if(a=="itext"&&t){t.items[+el.dataset.j].t=el.value;persist("保存しました");render();return}
- if(a=="field"&&t){if((el.dataset.f=="s"||el.dataset.f=="e")&&!el.value)return;setField(t,el.dataset.f,el.value);persist("保存しました");render();return}
- if(a=="crop-date"){const k=el.dataset.k;CROPS[k]=CROPS[k]||{};CROPS[k][el.dataset.f]=el.value||null;persist("保存しました");render();return}
+ if(a=="cb"&&t){const x=t.items[+el.dataset.j];x.done=el.checked;x.at=el.checked?iso(Date.now()):null;setFin(t);persist();render();return}
+ if(a=="itext"&&t){t.items[+el.dataset.j].t=el.value;persist();render();return}
+ if(a=="field"&&t){if((el.dataset.f=="s"||el.dataset.f=="e")&&!el.value)return;setField(t,el.dataset.f,el.value);persist();render();return}
+ if(a=="crop-date"){const k=el.dataset.k;CROPS[k]=CROPS[k]||{};CROPS[k][el.dataset.f]=el.value||null;persist();render();return}
 });
 $("cs").onchange=e=>{cropSel=e.target.value;render()};
-document.querySelectorAll(".tabs [data-v]").forEach(b=>b.onclick=()=>{view=+b.dataset.v;render()});
-$("ed").onclick=()=>{EDIT=!EDIT;render()};
-$("add").onclick=()=>{view=3;addTask({})};
+
+
+
 $("ds").oninput=()=>render();
 $("dt").onchange=e=>{const x=Date.parse(e.target.value+"T00:00:00Z");if(!isNaN(x))$("ds").value=cl(Math.round((x-T0)/DAY),0,364);render()};
-$("exp").onclick=()=>{$("dx").value=JSON.stringify({tasks:T,crops:CROPS},null,1);status("書き出しました。内容を控えてください。",true)};
-$("imp").onclick=()=>{try{const j=JSON.parse($("dx").value);if(!Array.isArray(j.tasks))throw new Error("形式が違います");T=j.tasks;CROPS=j.crops||{};persist("読み込みました");render()}catch(e){status("読み込めませんでした："+e.message)}};
-$("reset").onclick=()=>{if(!confirm||true){T=fromSeed();CROPS=clone(SEED_CROPS);persist("初期データに戻しました");render()}};
-
-loadAll();
 $("ds").value=cl(Math.floor((Date.now()-T0)/DAY),0,364);
 render();
 </script>
