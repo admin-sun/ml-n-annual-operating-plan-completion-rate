@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>畑の年間計画</title>
+<title>年間計画と進捗率</title>
 <meta name="claude:search" content="作物ごとの農作業を年間計画表と進捗率で管理するアプリ。タスクに期間とチェック項目を登録し、月別の表で確認する。農業の栽培カレンダー、作業管理ツール。">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -84,6 +84,21 @@ body:not(.edit) :is([data-act=edit],[data-act=del],.clear){display:none}
 @media(max-width:700px){.summary{grid-template-columns:1fr}.summary>div:first-child{grid-column:auto}}
 table{border-collapse:separate;border-spacing:0}tr:first-child>th{position:sticky;top:0;z-index:2;background:var(--panel)}tr:first-child>th.now{background:var(--sun)}tr>th:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}tr:first-child>th:first-child{z-index:3}
 @media(max-width:900px),(max-height:500px){.scroll{overflow:auto;max-height:75vh;max-height:75dvh;overscroll-behavior-x:contain}th:first-child{width:100px}}
+.lanes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:row dense;gap:4px 0;padding:6px 0;min-height:100%;background:linear-gradient(var(--sun),var(--sun)) calc(var(--m)*100%/11) 0/calc(100%/12) 100% no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/12))}
+td[colspan="12"]{padding:0;border-left:0;height:1px}
+.lanes .chip{margin:0 2px;width:auto;min-width:0}.lanes .chip>b,.lanes .chip>small{display:block;width:max-content;max-width:100%;position:sticky;left:128px}
+@media(max-width:900px),(max-height:500px){.lanes .chip>b,.lanes .chip>small{left:108px}}
+.lanes{grid-template-columns:repeat(372,minmax(0,1fr));background:linear-gradient(var(--ink),var(--ink)) calc(var(--t)*100%) 0/2px 100% no-repeat,linear-gradient(var(--sun),var(--sun)) calc(var(--m)*100%/11) 0/calc(100%/12) 100% no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/24),color-mix(in srgb,var(--line) 45%,transparent) calc(100%/24) calc(100%/24 + 1px),transparent calc(100%/24 + 1px) calc(100%/12))}
+.lanes .chip{margin:0;padding:2px 0;border:0;--c:var(--leaf)}.lanes .s-done{--c:var(--sub)}.lanes .s-late{--c:var(--bad)}.lanes .s-ahead{--c:var(--ahead)}.lanes .s-plan{--c:var(--sub)}
+.lanes .chip.s-late,.lanes .chip.s-ahead,.lanes .chip.s-done,.lanes .chip.s-plan,.lanes .chip.s-now{border:0}
+.span{display:block;min-width:4px}.lanes .span .ridge{height:8px;border-radius:0;background:color-mix(in srgb,var(--c) 28%,var(--panel));border-left:3px solid var(--c)}.lanes .span .ridge i{background:var(--c)}.lanes .s-plan .ridge{background:var(--panel);border:1px dashed var(--c);border-left:3px solid var(--c)}
+body .summary{grid-template-columns:repeat(3,1fr)}.panel h3{margin:0;font-size:13px;font-weight:500;color:var(--sub)}
+.panel small{margin-left:4px}.counts{display:flex;gap:14px;flex-wrap:wrap;margin:0;font-size:12px}
+.dots{display:flex;gap:3px;margin-top:4px}.dots span{flex:1;height:14px;border-radius:3px;border:1px solid var(--line)}.dots .d{background:var(--leaf);border-color:var(--leaf)}.dots .o{background:var(--bad);border-color:var(--bad)}.dots .r{background:var(--line)}.dots .today{outline:2px solid var(--ink);outline-offset:1px}
+.ends{display:flex;justify-content:space-between;font-size:11px}
+@media(max-width:800px){body .summary{grid-template-columns:1fr}}
+.todo>.g-done{border-left-color:var(--sub);opacity:.7}.todo>.g-next{border-left-color:var(--leaf)}
+@media(max-width:700px){.summary{grid-template-columns:1fr}.summary>div:first-child{grid-column:auto}.days{gap:1px}.days span{font-size:8px}.days>div:nth-child(even) small{visibility:hidden}}
 </style>
 </head>
 <body>
@@ -124,20 +139,23 @@ mk('15','キャベツ','防虫確認','10-01','12-15',[['防虫ネット確認',
 {const k=`${Y}-12-25`;if(k>today)SAMPLES[6].checks[0].log[k]=today}
 let tasks=structuredClone(SAMPLES);
 const isAhead=u=>u.v===1&&(u.at?u.at<u.s:u.s>today),isOver=u=>!u.v&&u.e<today;
-let list='soon';
-function stats(ts,f){const r={n:0,done:0,ahead:0,over:0,due:0,na:0,no:0};
-ts.forEach(t=>{const us=all(t).filter(u=>u.v!==2&&f(u));if(!us.length)return;r.n++;us.forEach(u=>{const w=1/us.length;if(u.v)r.done+=w;if(isAhead(u)){r.ahead+=w;r.na++}if(isOver(u)){r.over+=w;r.no++}if(u.e<today)r.due+=w})});
-if(r.n)['done','ahead','over','due'].forEach(k=>r[k]=r[k]/r.n*100);return r}
-function panel(title,s){if(!s.n)return `<div class="panel">${title}<b class="big">予定なし</b></div>`;
-return `<div class="panel">${title}<div>実績 <b class="big">${Math.round(s.done)}%</b>（今日の予定 ${Math.round(s.due)}%）</div>
-<div class="stack" role="img" aria-label="実績${Math.round(s.done)}%、今日の予定${Math.round(s.due)}%"><i style="width:${s.done-s.ahead}%"></i><i class="a" style="width:${s.ahead}%"></i><i class="o" style="width:${s.over}%"></i><em style="left:${s.due}%"></em></div>
-<div><span class="${s.no?'warn':''}">やり残し ${s.no}回</span>・<span class="${s.na?'ahead':''}">先取り ${s.na}回</span></div></div>`}
+const from7=add(today,-7),to7=add(today,7),inWeek=u=>u.e>=from7&&u.e<=to7;
+function panel(title,ts,f,extra=''){const us=ts.flatMap(t=>all(t).filter(f)).filter(u=>u.v!==2),n=us.length;
+if(!n)return `<div class="panel"><h3>${title}</h3><p>予定なし</p></div>`;
+const done=us.filter(u=>u.v===1).length,ahead=us.filter(isAhead).length,over=us.filter(isOver).length,due=us.filter(u=>u.e<today).length,pc=x=>x/n*100;
+return `<div class="panel"><h3>${title}</h3><div><b class="big">${Math.round(pc(done))}%</b><small>今日の予定 ${Math.round(pc(due))}%</small></div>
+<div class="stack" role="img" aria-label="実績${Math.round(pc(done))}%"><i style="width:${pc(done-ahead)}%"></i><i class="a" style="width:${pc(ahead)}%"></i><i class="o" style="width:${pc(over)}%"></i><em style="left:${pc(due)}%"></em></div>
+<p class="counts">済 ${done}/${n}回<span class="${over?'warn':''}">やり残し ${over}</span><span class="${ahead?'ahead':''}">先取り ${ahead}</span></p>${extra}</div>`}
+function days(){const us=tasks.flatMap(all).filter(u=>u.v!==2&&inWeek(u));
+return `<div class="dots">${[...Array(15)].map((_,i)=>{const d=add(from7,i),a=us.filter(u=>u.e===d),done=a.filter(u=>u.v).length,s=!a.length?'':a.some(isOver)?'o':done===a.length?'d':'r';
+return `<span class="${s}${d===today?' today':''}" title="${md(d)} 済${done}/${a.length}回"></span>`}).join('')}</div><div class="ends"><small>${md(from7)}</small><small>今日</small><small>${md(to7)}</small></div>`}
+let list='week';
 try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))tasks=s.map(t=>({...t,checks:t.checks.map(c=>c.log?c:{text:c.text,every:0,log:c.done?{once:1}:{}})}))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(tasks))}catch(e){}};
 let year=Y,filter='',scope='';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rate=us=>{const a=us.filter(u=>u.v!==2);return a.length?a.filter(u=>u.v===1).length/a.length:1};
-const avg=(list,f=()=>true)=>{const r=list.map(t=>all(t).filter(f)).filter(u=>u.length).map(rate);return r.length?Math.round(r.reduce((a,b)=>a+b,0)/r.length*100):null};
+const avg=(ts,f=()=>true)=>{const a=ts.flatMap(t=>all(t).filter(f)).filter(u=>u.v!==2);return a.length?Math.round(rate(a)*100):null};
 const pct=p=>p===null?'予定なし':p+'%';
 const late=t=>all(t).some(u=>!u.v&&u.e<today);
 const inRange=(t,a,b)=>t.start<=b&&t.end>=a;
@@ -156,30 +174,31 @@ function render(){
 const isTasks=location.hash==='#tasks';
 document.querySelectorAll('nav a').forEach(a=>a.hash===(isTasks?'#tasks':'#plan')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 const sample=`${tasks.some(t=>t.sample)?'<p class="clear"><button class="del" data-act="clear">サンプルを消す</button></p>':''}`;
-const soon=add(today,7),every=tasks.flatMap(t=>all(t).map(u=>({...u,t}))).sort((a,b)=>a.e.localeCompare(b.e));
-const groups={soon:['直近7日',every.filter(u=>!u.v&&u.e>=today&&u.e<=soon)],over:['やり残し',every.filter(isOver)],ahead:['先取り',every.filter(isAhead)]},todo=groups[list][1];
-const todoHtml=`<h2>タスク</h2><div class="tabs">${Object.entries(groups).map(([k,[l,a]])=>`<button data-list="${k}" class="t-${k}" aria-pressed="${k===list}">${l}<b>${a.length}</b></button>`).join('')}</div>${undo?'<p>記録しました。<button data-act="undo">元に戻す</button></p>':''}<div class="todo">${todo.slice(0,9).map(u=>`<div data-id="${u.t.id}" class="g-${list}"><button data-open="${u.t.id}" data-month="${u.e.slice(0,7)}"><b>${md(u.e)}まで</b><br>${esc(u.t.crop)}・${esc(u.t.checks[u.i].text)}</button>${u.v?'':`<button class="main" data-quick="${u.i}" data-k="${u.key}">済にする</button>`}</div>`).join('')||'<small>該当する作業はありません。</small>'}</div>${todo.length>9?`<small>ほか ${todo.length-9}件</small>`:''}`;
-if(isTasks){const list=tasks.filter(t=>!filter||t.crop===filter).sort((a,b)=>a.start.localeCompare(b.start));
-view.innerHTML=`<div class="bar"><h2>タスク</h2><div><select id="filter" aria-label="作物で絞り込む"><option value="">すべての作物</option>${[...new Set(tasks.map(t=>t.crop))].map(c=>`<option ${c===filter?'selected':''}>${esc(c)}</option>`).join('')}</select> <button class="main" data-act="add">作業を追加</button></div></div>${sample}<div class="cards">${list.map(t=>card(t,inRange(t,today,today)?today.slice(0,7):'')).join('')||'<p>作業がありません。「作業を追加」から登録してください。</p>'}</div>`;return}
+const every=tasks.flatMap(t=>all(t).map(u=>({...u,t}))).sort((a,b)=>a.e.localeCompare(b.e));
+
+const groups={week:['前後7日',every.filter(u=>u.v!==2&&inWeek(u)).sort((a,b)=>a.v-b.v)],over:['やり残し',every.filter(isOver)],ahead:['先取り',every.filter(isAhead)]},todo=groups[list][1];
+const todoHtml=`<h2>タスク</h2><div class="tabs">${Object.entries(groups).map(([k,[l,a]])=>`<button data-list="${k}" class="t-${k}" aria-pressed="${k===list}">${l}<b>${a.length}</b></button>`).join('')}</div>${undo?'<p>記録しました。<button data-act="undo">元に戻す</button></p>':''}<div class="todo">${todo.slice(0,15).map(u=>`<div data-id="${u.t.id}" class="${isAhead(u)?'g-ahead':u.v?'g-done':isOver(u)?'g-over':'g-next'}"><button data-open="${u.t.id}" data-month="${u.e.slice(0,7)}"><b>${md(u.e)}まで</b><br>${esc(u.t.crop)}・${esc(u.t.checks[u.i].text)}</button>${u.v?'<span>済</span>':`<button class="main" data-quick="${u.i}" data-k="${u.key}">済にする</button>`}</div>`).join('')||'<small>該当する作業はありません。</small>'}</div>${todo.length>15?`<small>ほか ${todo.length-15}件</small>`:''}`;
 const inY=tasks.filter(t=>inRange(t,`${year}-01-01`,`${year}-12-31`)).sort((a,b)=>a.start.localeCompare(b.start));
-const yr=u=>u.e.startsWith(String(year));
-const months=[...Array(12)].map((_,i)=>i+1),cur=m=>year===Y&&m===now.getMonth()+1?'now':'';
-view.innerHTML=`<section class="summary">${panel(year+'年の進み具合',stats(inY,yr))}${panel('今月（'+(now.getMonth()+1)+'月）の進み具合',stats(tasks,u=>u.e.startsWith(today.slice(0,7))))}</section>
+const yr=u=>u.e.startsWith(String(year)),months=[...Array(12)].map((_,i)=>i+1),cur=m=>year===Y&&m===now.getMonth()+1?'now':'';
+view.innerHTML=`<section class="summary">${panel('前後7日間',tasks,inWeek,days())}${panel(year+'年',inY,yr)}${panel('今月（'+(now.getMonth()+1)+'月）',tasks,u=>u.e.startsWith(today.slice(0,7)))}</section>
 ${todoHtml}
 <div class="bar"><h2>年間計画</h2><div><button data-act="prev" aria-label="前の年">‹</button> ${year}年 <button data-act="next" aria-label="次の年">›</button></div></div>
 <p class="legend"><span class="s-done">完了</span><span class="s-now">進行中</span><span class="s-late">やり残し</span><span class="s-ahead">先取り</span><span class="s-plan">予定</span></p>
 <div class="scroll"><table><tr><th>作物</th>${months.map(m=>`<th class="${cur(m)}">${m}月</th>`).join('')}</tr>
-${[...new Set(inY.map(t=>t.crop))].map(c=>{const ct=inY.filter(t=>t.crop===c);return `<tr><th>${esc(c)}<br><small>進捗 ${pct(avg(ct,yr))}</small></th>${months.map(m=>{const ym=`${year}-${pad(m)}`;
-return `<td class="${cur(m)}">${ct.filter(t=>inRange(t,ym+'-01',ym+'-31')).map(t=>{const us=all(t).filter(u=>u.e.startsWith(ym)),miss=us.some(u=>!u.v&&u.e<today);
-const live=us.filter(u=>u.v!==2),d=live.filter(u=>u.v===1).length,
-s=miss?'late':us.some(isAhead)?'ahead':us.length&&rate(us)===1?'done':d||ym===today.slice(0,7)?'now':'plan',
-label={late:'！ 遅れ',ahead:'先取り',done:'✓ 完了',now:'● 進行中',plan:'○ 予定'}[s];
-return `<button class="chip s-${s}" data-open="${t.id}" data-month="${ym}" title="${label.slice(2)}" aria-label="${esc(t.work)} ${label.slice(2)}"><b>${esc(t.work)}</b><br>${live.length?`<small>${d}/${live.length}回</small>`:''}${ridge(live.length?d/live.length*100:0)}</button>`}).join('')}</td>`}).join('')}</tr>`}).join('')||'<tr><td colspan="13">この年の作業はありません。タスクのページで追加してください。</td></tr>'}
+${[...new Set(inY.map(t=>t.crop))].map(c=>{const ct=inY.filter(t=>t.crop===c);return `<tr><th>${esc(c)}<br><small>進捗 ${pct(avg(ct,yr))}</small></th><td colspan="12"><div class="lanes" style="--m:${year===Y?now.getMonth():-2};--t:${year===Y?pos(today)/372:-1}">${ct.map(t=>{
+const from=t.start<`${year}-01-01`?1:+t.start.slice(5,7),to=t.end>`${year}-12-31`?12:+t.end.slice(5,7);
+const x=t.start<`${year}-01-01`?0:pos(t.start),z=t.end>`${year}-12-31`?372:pos(t.end,true),gs=Math.min(x,341),ge=Math.max(z,gs+31),off=(x-gs)/(ge-gs)*100,w=(z-x)/(ge-gs)*100;
+const us=all(t).filter(yr),live=us.filter(u=>u.v!==2),d=live.filter(u=>u.v===1).length,
+s=us.some(isOver)?'late':us.some(isAhead)?'ahead':us.length&&rate(us)===1?'done':d||inRange(t,today,today)?'now':'plan',
+label={late:'やり残し',ahead:'先取り',done:'完了',now:'進行中',plan:'予定'}[s],period=`${md(t.start)}〜${md(t.end)}`;
+return `<button class="chip s-${s}" style="grid-column:${gs+1}/${ge+1}" data-open="${t.id}" data-month="${from===to?`${year}-${pad(from)}`:''}" title="${label} ${period}" aria-label="${esc(t.work)} ${period} ${label}"><b style="margin-left:${off}%">${esc(t.work)}</b><small style="margin-left:${off}%">${period}${live.length?`・${d}/${live.length}回`:''}</small><span class="span" style="margin-left:${off}%;width:${w}%">${ridge(live.length?d/live.length*100:0)}</span></button>`}).join('')}</div></td></tr>`}).join('')||'<tr><td colspan="13">この年の作業はありません。タスクのページで追加してください。</td></tr>'}
 </table></div>${sample}`;
 const th=view.querySelector('th.now');if(th)view.querySelector('.scroll').scrollLeft=th.offsetLeft-th.offsetWidth*2}
 function openCard(id){dlg.dataset.id=id;dlg.innerHTML=card(tasks.find(t=>t.id===id),scope)+'<p><button data-act="close">閉じる</button></p>';if(!dlg.open)dlg.showModal()}
 const row=(c={text:'',every:0},i='')=>`<div class="row" data-old="${i}"><input aria-label="チェック項目" value="${esc(c.text)}" placeholder="項目名"><select aria-label="頻度">${Object.entries(FREQ).map(([v,l])=>`<option value="${v}" ${+v===c.every?'selected':''}>${l}</option>`).join('')}</select><button type="button" data-act="unrow" aria-label="項目を外す">×</button></div>`;
-function openForm(id){const t=tasks.find(t=>t.id===id)||{crop:'',work:'',start:today,end:today,memo:'',checks:[]};
+let removed=null;
+const pos=(d,end)=>{const[y,m,n]=d.split('-').map(Number);return (m-1)*31+Math.round((n-(end?0:1))/new Date(y,m,0).getDate()*31)};
+function openForm(id){dlg.dataset.back=dlg.open&&!dlg.querySelector('form')?id:'';const t=tasks.find(t=>t.id===id)||{crop:'',work:'',start:today,end:today,memo:'',checks:[]};
 dlg.innerHTML=`<form><h2>${id?'作業を編集':'作業を追加'}</h2>
 <label>作物名<input name="crop" required value="${esc(t.crop)}"></label><label>作業内容<input name="work" required value="${esc(t.work)}"></label>
 <label>開始日<input type="date" name="start" required value="${t.start}"></label><label>期限<input type="date" name="end" required value="${t.end}"></label>
@@ -187,13 +206,14 @@ dlg.innerHTML=`<form><h2>${id?'作業を編集':'作業を追加'}</h2>
 ${id?'<p><small>開始日や頻度を変えると、記録の一部が引き継がれないことがあります。</small></p>':''}
 <label>メモ<input name="memo" value="${esc(t.memo)}"></label><p class="warn" id="err"></p><button class="main">保存する</button> <button type="button" data-act="close">やめる</button></form>`;
 if(!dlg.open)dlg.showModal();
+if(!id){const el=dlg.querySelector('form').elements;el.start.oninput=()=>{el.end.value=el.start.value}}
 dlg.querySelector('form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),crop=f.crop.trim(),work=f.work.trim();
 if(!crop||!work)return $('#err').textContent='作物名と作業内容を入力してください。';
 if(f.end<f.start)return $('#err').textContent='期限は開始日以降にしてください。';
 const checks=[...dlg.querySelectorAll('.row')].map(r=>{const text=r.querySelector('input').value.trim(),every=+r.querySelector('select').value,o=t.checks[r.dataset.old===''?-1:+r.dataset.old];return{text,every,log:o&&o.every===every?o.log:{}}}).filter(c=>c.text);
 if(!checks.length)checks.push({text:'作業完了',every:0,log:{}});
 const n={id:id||String(Date.now()),crop,work,start:f.start,end:f.end,memo:f.memo,checks};
-id?tasks[tasks.findIndex(x=>x.id===id)]=n:tasks.push(n);year=+f.start.slice(0,4);filter='';save();dlg.close();render()}}
+id?tasks[tasks.findIndex(x=>x.id===id)]=n:tasks.push(n);year=+f.start.slice(0,4);if(filter&&filter!==crop)filter='';save();const back=dlg.dataset.back;render();if(back){scope='';openCard(back)}else dlg.close()}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 if(b.dataset.quick!==undefined){const c=tasks.find(t=>t.id===b.closest('[data-id]').dataset.id).checks[b.dataset.quick];c.log[b.dataset.k]=today;undo={c,k:b.dataset.k};save();if(calm)return render();b.closest('[data-id]').animate([{opacity:1},{opacity:0,transform:'translateX(48px)'}],{duration:350,fill:'forwards'}).onfinish=()=>render();return}
 if(b.dataset.act==='undo'){delete undo.c.log[undo.k];undo=null;save();return render()}
@@ -206,21 +226,18 @@ if(b.dataset.key){const c=tasks.find(t=>t.id===id).checks[b.dataset.i],k=b.datas
 const inDlg=dlg.contains(b),sel=`[data-id="${id}"] [data-i="${b.dataset.i}"][data-key="${k}"]`,top=dlg.scrollTop;render();
 if(inDlg){openCard(id);dlg.scrollTop=top}document.querySelector((inDlg?'#dlg ':'#view ')+(inDlg?sel.slice(sel.indexOf(' ')+1):sel))?.focus({preventScroll:true});return}
 if(a==='all'){if(dlg.contains(b)){scope='';openCard(id)}else b.closest('article').outerHTML=card(tasks.find(t=>t.id===id))}
-if(a==='add')openForm();if(a==='edit')openForm(id);if(a==='close')dlg.close();
+if(a==='add')openForm();if(a==='edit')openForm(id);if(a==='close'){const back=dlg.querySelector('form')&&dlg.dataset.back;back?openCard(back):dlg.close()}
 if(a==='row')$('#rows').insertAdjacentHTML('beforeend',row());if(a==='unrow')b.parentElement.remove();
-if(a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='もう一度押すと削除';return}tasks=tasks.filter(t=>t.id!==id);save();dlg.close();render()}
+if(a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='もう一度押すと削除';return}const inDlg=dlg.contains(b);removed=tasks.find(t=>t.id===id);tasks=tasks.filter(t=>t.id!==id);save();render();if(inDlg)dlg.innerHTML='<p>削除しました。</p><button data-act="restore">元に戻す</button> <button data-act="close">閉じる</button>'}
+if(a==='restore'&&removed){tasks.push(removed);save();render();openCard(removed.id);removed=null}
 if(a==='clear'){tasks=tasks.filter(t=>!t.sample);save();render()}
 if(a==='prev'||a==='next'){year+=a==='next'?1:-1;render()}});
 document.addEventListener('change',e=>{if(e.target.id==='filter'){filter=e.target.value;render()}});
-const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,seen={},base=render;let first=true;
-render=()=>{const o=view.querySelector('.scroll'),pos=o&&[o.scrollLeft,o.scrollTop];base();const sc=view.querySelector('.scroll');if(sc&&pos){sc.scrollLeft=pos[0];sc.scrollTop=pos[1]}if(calm)return;
-view.querySelectorAll('.panel').forEach((p,n)=>{const bars=[...p.querySelectorAll('.stack i')],num=p.querySelector('b.big'),mark=p.querySelector('.stack em');if(!mark)return;
-const old=seen[n],to=parseInt(num.textContent),from=old?old.num:0;
-bars.forEach((el,j)=>el.animate([{width:old?old.w[j]:'0%'},{width:el.style.width}],{duration:700,delay:old?0:j*600,fill:'backwards',easing:'ease-out'}));
-if(!old)mark.animate([{left:'0%',opacity:0},{left:mark.style.left,opacity:1}],{duration:900,delay:1500,fill:'backwards',easing:'ease-out'});
-if(from!==to){const t0=performance.now(),step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/900));num.textContent=Math.round(from+(to-from)*k)+'%';if(k<1)requestAnimationFrame(step)};step(t0)}
-seen[n]={num:to,w:bars.map(el=>el.style.width)}});
-if(first&&view.querySelector('.chip')){first=false;view.querySelectorAll('.chip .ridge i').forEach(el=>el.animate([{width:'0%'},{width:el.style.width}],{duration:800,easing:'ease-out'}))}};
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,seen={},base=render;
+render=()=>{const y=window.scrollY,o=view.querySelector('.scroll'),at=o&&[o.scrollLeft,o.scrollTop];base();window.scrollTo(0,y);const sc=view.querySelector('.scroll');if(sc&&at){sc.scrollLeft=at[0];sc.scrollTop=at[1]}if(calm)return;
+view.querySelectorAll('.panel').forEach((el,n)=>{const num=el.querySelector('b.big');if(!num)return;
+const bars=[...el.querySelectorAll('.stack i')],w=bars.map(b=>b.style.width),to=parseInt(num.textContent),old=seen[n];seen[n]={to,w};
+bars.forEach((b,i)=>b.animate([{width:old?old.w[i]:'0%'},{width:w[i]}],{duration:700,easing:'ease-out'}))})};
 let downOut=false;
 const outside=e=>{const r=dlg.getBoundingClientRect();return e.target===dlg&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
 dlg.addEventListener('pointerdown',e=>downOut=outside(e));
