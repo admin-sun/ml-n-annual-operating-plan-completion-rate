@@ -1,248 +1,2208 @@
-<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>年間計画と進捗率</title>
-<meta name="claude:search" content="作物ごとの農作業を年間計画表と進捗率で管理するアプリ。タスクに期間とチェック項目を登録し、月別の表で確認する。農業の栽培カレンダー、作業管理ツール。">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f7f8fa;--panel:#fff;--ink:#161b22;--sub:#5f6975;--line:#e3e6ea;--leaf:#0b6e5b;--on:#fff;--fill:#edf6f3;--sun:#f1f6f8;--bad:#b8362b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1216;--panel:#161a20;--ink:#e7eaee;--sub:#98a1ad;--line:#282e37;--leaf:#4cc2a4;--on:#06201a;--fill:#1a2a29;--sun:#171f26;--bad:#f08078;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0f1216;--panel:#161a20;--ink:#e7eaee;--sub:#98a1ad;--line:#282e37;--leaf:#4cc2a4;--on:#06201a;--fill:#1a2a29;--sun:#171f26;--bad:#f08078;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Inter,"Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-main{max-width:1280px;margin:auto;padding:16px}
-header,.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
-header{border-bottom:1px solid var(--line);padding-bottom:12px}h1{font-size:16px;font-weight:600;margin:0}h2{font-size:14px;font-weight:600;margin:24px 0 10px}
-nav a{display:inline-block;padding:5px 14px;border-radius:6px;text-decoration:none;color:var(--sub);font-weight:500}
-nav a[aria-current]{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
-button,input,select,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 10px}
-button{cursor:pointer}button:hover{border-color:var(--sub)}:focus-visible{outline:2px solid var(--leaf);outline-offset:1px}
-.main{background:var(--leaf);color:var(--on);border-color:var(--leaf)}.del,.warn{color:var(--bad)}
-.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:16px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.summary>div{background:var(--panel);padding:14px 16px;font-size:12px;color:var(--sub)}
-.big,.stat b{display:block;font-size:28px;font-weight:500;letter-spacing:-.02em;color:var(--ink)}.warn b{color:var(--bad)}
-.ridge{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.ridge i{display:block;height:100%;background:var(--leaf)}
-.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}
-table{border-collapse:collapse;width:100%;min-width:1100px;table-layout:fixed}
-th,td{border:solid var(--line);border-width:0 1px 1px 0;padding:4px;vertical-align:top}
-tr:last-child>*{border-bottom:0}tr>:last-child{border-right:0}
-th{font-size:12px;font-weight:500;color:var(--sub);padding:8px}
-th:first-child{width:120px;position:sticky;left:0;z-index:1;text-align:left;background:var(--panel);color:var(--ink)}
-.now{background:var(--sun)}th.now{color:var(--leaf);box-shadow:inset 0 -2px var(--leaf)}
-.chip{display:block;width:100%;text-align:left;border-color:transparent;background:var(--fill);margin-bottom:4px;padding:4px 7px;font-size:12px;line-height:1.45}
-.chip.late{color:var(--bad)}.chip.done{background:none;border-color:var(--line);color:var(--sub)}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}.card h3{margin:0;font-size:14px;font-weight:600}
-small{color:var(--sub)}.late>small{color:var(--bad)}
-dialog{width:min(440px,94vw);border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:16px;box-shadow:0 20px 50px #0004}
-dialog .card{border:0;padding:0}dialog::backdrop{background:#0007}
-form label{display:block;margin-bottom:8px}form input,form textarea{display:block;width:100%}
-@media(max-width:600px){.summary{grid-template-columns:1fr 1fr}}
-.item{margin:10px 0 4px}.units{display:flex;flex-wrap:wrap;gap:4px;max-height:130px;overflow-y:auto;padding:2px}.u{font-size:12px;padding:3px 7px}.v1{background:var(--leaf);color:var(--on)}.v2{opacity:.55;border-style:dashed}.miss{border-color:var(--bad);color:var(--bad)}.row{display:flex;gap:4px;margin:4px 0}.row input{flex:1;min-width:0}
-.todo{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}.todo>div{display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--leaf);border-radius:8px;padding:8px}.todo>.late{border-left-color:var(--bad)}.todo button[data-open]{flex:1;text-align:left;border:0;padding:0}.todo b{color:var(--leaf)}.todo .late b{color:var(--bad)}
-.legend{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:12px}.legend span{padding:1px 8px;border-radius:4px}
-.s-done{background:var(--line);color:var(--sub)}.s-now{background:var(--fill);color:var(--leaf);box-shadow:inset 3px 0 var(--leaf)}.s-late{background:#d9433522;color:var(--bad);box-shadow:inset 3px 0 var(--bad)}.s-plan{border:1px dashed var(--sub)}
-.chip.s-done{background:var(--line);color:var(--sub)}.chip.s-now{background:var(--fill);color:var(--ink)}.chip.s-late{background:#d9433522;color:var(--bad)}.chip.s-plan{background:none;border:1px dashed var(--sub);color:var(--ink)}.chip small{color:inherit}.chip .ridge{margin-top:3px;height:3px}.s-late .ridge i{background:var(--bad)}
-body{letter-spacing:.02em}main{padding:20px}
-header{border:0;padding:4px 0 8px}h1{font-size:18px;letter-spacing:.16em}h2{font-size:13px;letter-spacing:.14em;margin:36px 0 14px}
-nav{background:var(--line);padding:3px;border-radius:99px}nav a{border-radius:99px;padding:4px 20px}nav a[aria-current]{box-shadow:0 2px 8px #0002}
-button,input,select,textarea{border-radius:8px;transition:border-color .2s,box-shadow .2s}
-.main{border-radius:99px;padding:5px 16px}
-.summary{grid-template-columns:1.4fr 1fr 1fr 1fr;gap:0;border:0;border-radius:20px;background:radial-gradient(120% 160% at 0 0,#1d4a3f,#0c1715 65%);box-shadow:0 24px 48px -24px #0b2a2299;color:#eef6f3;padding:12px}
-.summary>div{background:none;color:#a9c4bc;padding:16px 20px;border-left:1px solid #ffffff1c;align-self:stretch;display:flex;flex-direction:column;justify-content:center}.summary>div:first-child{border:0;align-items:center;gap:10px}
-.big,.stat b{font-weight:300;font-size:40px;color:#fff;font-family:Inter,"Noto Sans JP",sans-serif}.warn b{color:#ff9d8f}
-.ring{width:148px;height:148px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,#112722 91%,#0000 92%),conic-gradient(#86e8c6 calc(var(--p)*1%),#ffffff1f 0)}.ring i{font-style:normal;font-size:16px;margin-left:2px}
-.summary .ridge{background:#ffffff22;margin-top:8px;height:2px}.summary .ridge i{background:#86e8c6}
-.todo>div{border:0;border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px #0000000f,0 8px 24px -16px #0004;position:relative}
-.todo>div::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--leaf);flex:none}.todo>.late::before{background:var(--bad)}
-.scroll,.card{border:0;border-radius:16px;box-shadow:0 1px 2px #0000000f,0 16px 40px -28px #0006}
-th,td{border-width:0 0 1px}td{border-left:1px solid var(--line);padding:6px}th{padding:12px 8px}
-.chip{border-radius:8px;padding:6px 8px}.chip b{font-weight:500}
-.legend span{border-radius:99px;box-shadow:none}
-@media(max-width:700px){.summary{grid-template-columns:1fr 1fr 1fr}.summary>div:first-child{grid-column:1/-1}.summary>div{padding:12px 8px}.summary>div:nth-child(2){border:0}.big,.stat b{font-size:30px}}
-.summary{background:var(--panel);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
-.summary>div{color:var(--sub);border-left-color:var(--line)}.big,.stat b{color:var(--ink)}.warn b{color:var(--bad)}
-.ring{background:radial-gradient(closest-side,var(--panel) 91%,#0000 92%),conic-gradient(var(--leaf) calc(var(--p)*1%),var(--line) 0)}
-.summary .ridge{background:var(--line)}.summary .ridge i{background:var(--leaf)}
-.scroll,.card,.todo>div,nav a[aria-current]{box-shadow:none;border:1px solid var(--line)}
-.chip.s-late{border-left:3px solid var(--bad)}
-body:not(.edit) :is([data-act=edit],[data-act=del],.clear){display:none}
-#mode[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.chip,.chip.s-done,.chip.s-now,.chip.s-late,.chip.s-plan,.legend span{background:none;border:0;border-left:4px solid var(--leaf);border-radius:0;box-shadow:none}
-.chip.s-done,.legend .s-done{border-left-color:var(--sub);color:var(--sub)}.chip.s-late,.legend .s-late{border-left-color:var(--bad)}.chip.s-plan,.legend .s-plan{border-left:4px dotted var(--sub)}
-.chip.s-late,.chip.s-now,.chip.s-plan{color:var(--ink)}.legend span{color:var(--sub)}
-:root{--ahead:#2563b0}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ahead:#7db2f5}}:root[data-theme=dark]{--ahead:#7db2f5}
-.summary{grid-template-columns:1fr 1fr;gap:12px;background:none;border:0;padding:0;border-radius:0}
-.summary>.panel,.summary>div:first-child{border:1px solid var(--line);border-radius:14px;background:var(--panel);align-items:stretch;gap:8px;padding:18px 20px}
-.panel .big{display:inline-block;margin-right:12px}.panel strong{font-weight:500;font-size:13px}.ahead{color:var(--ahead)}
-.stack{display:flex;height:10px;background:var(--line);position:relative}.stack i{background:var(--leaf)}.stack .a{background:var(--ahead)}.stack .o{background:var(--bad)}.stack em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tabs b{margin-left:8px}.tabs [aria-pressed=true]{border-color:var(--ink)}.t-over b{color:var(--bad)}.t-ahead b{color:var(--ahead)}
-.todo>div{border-left:4px solid var(--leaf);border-radius:0}.todo>div::before{display:none}.todo>.g-over{border-left-color:var(--bad)}.todo>.g-ahead{border-left-color:var(--ahead)}
-.chip.s-ahead,.legend .s-ahead{border-left-color:var(--ahead)}
-@media(max-width:700px){.summary{grid-template-columns:1fr}.summary>div:first-child{grid-column:auto}}
-table{border-collapse:separate;border-spacing:0}tr:first-child>th{position:sticky;top:0;z-index:2;background:var(--panel)}tr:first-child>th.now{background:var(--sun)}tr>th:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}tr:first-child>th:first-child{z-index:3}
-@media(max-width:900px),(max-height:500px){.scroll{overflow:auto;max-height:75vh;max-height:75dvh;overscroll-behavior-x:contain}th:first-child{width:100px}}
-.lanes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:row dense;gap:4px 0;padding:6px 0;min-height:100%;background:linear-gradient(var(--sun),var(--sun)) calc(var(--m)*100%/11) 0/calc(100%/12) 100% no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/12))}
-td[colspan="12"]{padding:0;border-left:0;height:1px}
-.lanes .chip{margin:0 2px;width:auto;min-width:0}.lanes .chip>b,.lanes .chip>small{display:block;width:max-content;max-width:100%;position:sticky;left:128px}
-@media(max-width:900px),(max-height:500px){.lanes .chip>b,.lanes .chip>small{left:108px}}
-.lanes{grid-template-columns:repeat(372,minmax(0,1fr));background:linear-gradient(var(--ink),var(--ink)) calc(var(--t)*100%) 0/2px 100% no-repeat,linear-gradient(var(--sun),var(--sun)) calc(var(--m)*100%/11) 0/calc(100%/12) 100% no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/24),color-mix(in srgb,var(--line) 45%,transparent) calc(100%/24) calc(100%/24 + 1px),transparent calc(100%/24 + 1px) calc(100%/12))}
-.lanes .chip{margin:0;padding:2px 0;border:0;--c:var(--leaf)}.lanes .s-done{--c:var(--sub)}.lanes .s-late{--c:var(--bad)}.lanes .s-ahead{--c:var(--ahead)}.lanes .s-plan{--c:var(--sub)}
-.lanes .chip.s-late,.lanes .chip.s-ahead,.lanes .chip.s-done,.lanes .chip.s-plan,.lanes .chip.s-now{border:0}
-.span{display:block;min-width:4px}.lanes .span .ridge{height:8px;border-radius:0;background:color-mix(in srgb,var(--c) 28%,var(--panel));border-left:3px solid var(--c)}.lanes .span .ridge i{background:var(--c)}.lanes .s-plan .ridge{background:var(--panel);border:1px dashed var(--c);border-left:3px solid var(--c)}
-body .summary{grid-template-columns:repeat(3,1fr)}.panel h3{margin:0;font-size:13px;font-weight:500;color:var(--sub)}
-.panel small{margin-left:4px}.counts{display:flex;gap:14px;flex-wrap:wrap;margin:0;font-size:12px}
-.dots{display:flex;gap:3px;margin-top:4px}.dots span{flex:1;height:14px;border-radius:3px;border:1px solid var(--line)}.dots .d{background:var(--leaf);border-color:var(--leaf)}.dots .o{background:var(--bad);border-color:var(--bad)}.dots .r{background:var(--line)}.dots .today{outline:2px solid var(--ink);outline-offset:1px}
-.ends{display:flex;justify-content:space-between;font-size:11px}
-@media(max-width:800px){body .summary{grid-template-columns:1fr}}
-.todo>.g-done{border-left-color:var(--sub);opacity:.7}.todo>.g-next{border-left-color:var(--leaf)}
-@media(max-width:700px){.summary{grid-template-columns:1fr}.summary>div:first-child{grid-column:auto}.days{gap:1px}.days span{font-size:8px}.days>div:nth-child(even) small{visibility:hidden}}
-</style>
-</head>
-<body>
-<main>
-<header><h1>年間計画と進捗率</h1><nav><a href="#plan">年間計画</a><a href="#tasks">タスク</a></nav><button id="mode" aria-pressed="false">編集モード：オフ</button></header>
-<div id="view"></div>
-</main>
-<dialog id="dlg"></dialog>
-<script>
-const KEY='farm-plan-v1',$=s=>document.querySelector(s),view=$('#view'),dlg=$('#dlg');
-const pad=n=>String(n).padStart(2,'0'),now=new Date(),Y=now.getFullYear();
-const today=`${Y}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
-const FREQ={0:'1回だけ',1:'毎日',3:'3日ごと',7:'毎週',14:'2週ごと',30:'毎月'};
-const add=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
-function units(t,c){if(!c.every)return[{key:'once',s:t.start,e:t.end}];
-const out=[];for(let s=t.start;s<=t.end&&out.length<400;){
-let next=add(s,c.every);if(c.every===30){const[y,m]=s.split('-').map(Number);next=m===12?`${y+1}-01-01`:`${y}-${pad(m+1)}-01`}
-const e=add(next,-1);out.push({key:s,s,e:e<t.end?e:t.end});s=next}return out}
-const all=t=>t.checks.flatMap((c,i)=>units(t,c).map(u=>({...u,i,v:c.log[u.key]===2?2:c.log[u.key]?1:0,at:typeof c.log[u.key]==='string'?c.log[u.key]:''})));
-const mk=(id,crop,work,start,end,items)=>{const t={id,crop,work,start:`${Y}-${start}`,end:`${Y}-${end}`,memo:'',sample:true,checks:[]};
-t.checks=items.map(([text,every,done])=>{const c={text,every,log:{}};if(done)units(t,c).forEach(u=>{if(u.e<today||!every)c.log[u.key]=1});return c});return t};
-const SAMPLES=[
-mk('1','トマト','播種・育苗','02-10','04-10',[['種まき',0,1],['鉢上げ',0,1]]),
-mk('2','トマト','定植','05-01','05-15',[['畝立て',0,1],['苗の植え付け',0,1]]),
-mk('3','トマト','芽かき・誘引','05-20','08-31',[['芽かき',7,1],['誘引',14,1]]),
-mk('4','トマト','収穫','07-01','09-30',[['収穫',3,1],['出荷記録',7,1]]),
-mk('5','タマネギ','定植','11-05','11-30',[['植え付け',0,1]]),
-mk('6','タマネギ','追肥・除草','12-01','12-31',[['追肥',0,1],['除草',14]]),
-mk('7','イチゴ','収穫','12-01','12-31',[['収穫',3,1],['出荷',7]]),
-mk('8','キュウリ','定植','04-20','05-10',[['支柱・ネット張り',0,1],['植え付け',0,1]]),
-mk('9','キュウリ','収穫','06-10','08-31',[['収穫',3,1]]),
-mk('10','ナス','整枝・追肥','06-01','09-15',[['整枝',14,1],['追肥',30,1]]),
-mk('11','ジャガイモ','植え付け','02-20','03-20',[['種いも準備',0,1],['植え付け',0,1]]),
-mk('12','ジャガイモ','収穫','06-01','06-30',[['掘り取り',0,1],['乾燥・保管',0,1]]),
-mk('13','ダイコン','播種・間引き','09-01','10-15',[['種まき',0,1],['間引き',14,1]]),
-mk('14','ダイコン','収穫','11-01','12-28',[['収穫',7,1],['洗浄・出荷',7]]),
-mk('15','キャベツ','防虫確認','10-01','12-15',[['防虫ネット確認',14]])];
-{const k=`${Y}-12-25`;if(k>today)SAMPLES[6].checks[0].log[k]=today}
-let tasks=structuredClone(SAMPLES);
-const isAhead=u=>u.v===1&&(u.at?u.at<u.s:u.s>today),isOver=u=>!u.v&&u.e<today;
-const from7=add(today,-7),to7=add(today,7),inWeek=u=>u.e>=from7&&u.e<=to7;
-function panel(title,ts,f,extra=''){const us=ts.flatMap(t=>all(t).filter(f)).filter(u=>u.v!==2),n=us.length;
-if(!n)return `<div class="panel"><h3>${title}</h3><p>予定なし</p></div>`;
-const done=us.filter(u=>u.v===1).length,ahead=us.filter(isAhead).length,over=us.filter(isOver).length,due=us.filter(u=>u.e<today).length,pc=x=>x/n*100;
-return `<div class="panel"><h3>${title}</h3><div><b class="big">${Math.round(pc(done))}%</b><small>今日の予定 ${Math.round(pc(due))}%</small></div>
-<div class="stack" role="img" aria-label="実績${Math.round(pc(done))}%"><i style="width:${pc(done-ahead)}%"></i><i class="a" style="width:${pc(ahead)}%"></i><i class="o" style="width:${pc(over)}%"></i><em style="left:${pc(due)}%"></em></div>
-<p class="counts">済 ${done}/${n}回<span class="${over?'warn':''}">やり残し ${over}</span><span class="${ahead?'ahead':''}">先取り ${ahead}</span></p>${extra}</div>`}
-function days(){const us=tasks.flatMap(all).filter(u=>u.v!==2&&inWeek(u));
-return `<div class="dots">${[...Array(15)].map((_,i)=>{const d=add(from7,i),a=us.filter(u=>u.e===d),done=a.filter(u=>u.v).length,s=!a.length?'':a.some(isOver)?'o':done===a.length?'d':'r';
-return `<span class="${s}${d===today?' today':''}" title="${md(d)} 済${done}/${a.length}回"></span>`}).join('')}</div><div class="ends"><small>${md(from7)}</small><small>今日</small><small>${md(to7)}</small></div>`}
-let list='week';
-try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))tasks=s.map(t=>({...t,checks:t.checks.map(c=>c.log?c:{text:c.text,every:0,log:c.done?{once:1}:{}})}))}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(tasks))}catch(e){}};
-let year=Y,filter='',scope='';
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const rate=us=>{const a=us.filter(u=>u.v!==2);return a.length?a.filter(u=>u.v===1).length/a.length:1};
-const avg=(ts,f=()=>true)=>{const a=ts.flatMap(t=>all(t).filter(f)).filter(u=>u.v!==2);return a.length?Math.round(rate(a)*100):null};
-const pct=p=>p===null?'予定なし':p+'%';
-const late=t=>all(t).some(u=>!u.v&&u.e<today);
-const inRange=(t,a,b)=>t.start<=b&&t.end>=a;
-const md=d=>`${+d.slice(5,7)}/${+d.slice(8)}`;
-const ridge=p=>`<div class="ridge" role="progressbar" aria-valuenow="${p||0}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p||0}%"></i></div>`;
-let undo=null;
-function card(t,month=''){const us=all(t),p=Math.round(rate(us)*100);
-return `<article class="card ${late(t)?'late':''}" data-id="${t.id}"><h3>${esc(t.crop)}：${esc(t.work)}</h3>
-<small>${t.start.replaceAll('-','/')} 〜 ${t.end.replaceAll('-','/')}${late(t)?'（未記録の回あり）':''}</small><div>進捗 ${p}%</div>${ridge(p)}
-${t.checks.map((c,i)=>{const mine=us.filter(u=>u.i===i),show=mine.filter(u=>!month||u.e.startsWith(month));
-return `<div class="item"><b>${esc(c.text)}</b> <small>${FREQ[c.every]}・済 ${mine.filter(u=>u.v===1).length}/${mine.filter(u=>u.v!==2).length}回</small><div class="units">${show.map(u=>`<button class="u v${u.v} ${!u.v&&u.e<today?'miss':''}" data-i="${i}" data-key="${u.key}">${c.every===1?md(u.s):md(u.s)+'〜'+md(u.e)} ${['未','済','休'][u.v]}</button>`).join('')||'<small>この月に期限の回はありません</small>'}</div></div>`}).join('')}
-<small>日付を押すと「未 → 済 → 休（作業なし）」と切り替わります。</small>
-${month?'<p><button data-act="all">全期間を表示</button></p>':''}${t.memo?`<p>${esc(t.memo)}</p>`:''}
-<div class="bar"><button data-act="edit">編集</button><button class="del" data-act="del">削除</button></div></article>`}
-function render(){
-const isTasks=location.hash==='#tasks';
-document.querySelectorAll('nav a').forEach(a=>a.hash===(isTasks?'#tasks':'#plan')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-const sample=`${tasks.some(t=>t.sample)?'<p class="clear"><button class="del" data-act="clear">サンプルを消す</button></p>':''}`;
-const every=tasks.flatMap(t=>all(t).map(u=>({...u,t}))).sort((a,b)=>a.e.localeCompare(b.e));
+import React, { useState, useEffect, useMemo } from "react";
 
-const groups={week:['前後7日',every.filter(u=>u.v!==2&&inWeek(u)).sort((a,b)=>a.v-b.v)],over:['やり残し',every.filter(isOver)],ahead:['先取り',every.filter(isAhead)]},todo=groups[list][1];
-const todoHtml=`<h2>タスク</h2><div class="tabs">${Object.entries(groups).map(([k,[l,a]])=>`<button data-list="${k}" class="t-${k}" aria-pressed="${k===list}">${l}<b>${a.length}</b></button>`).join('')}</div>${undo?'<p>記録しました。<button data-act="undo">元に戻す</button></p>':''}<div class="todo">${todo.slice(0,15).map(u=>`<div data-id="${u.t.id}" class="${isAhead(u)?'g-ahead':u.v?'g-done':isOver(u)?'g-over':'g-next'}"><button data-open="${u.t.id}" data-month="${u.e.slice(0,7)}"><b>${md(u.e)}まで</b><br>${esc(u.t.crop)}・${esc(u.t.checks[u.i].text)}</button>${u.v?'<span>済</span>':`<button class="main" data-quick="${u.i}" data-k="${u.key}">済にする</button>`}</div>`).join('')||'<small>該当する作業はありません。</small>'}</div>${todo.length>15?`<small>ほか ${todo.length-15}件</small>`:''}`;
-const inY=tasks.filter(t=>inRange(t,`${year}-01-01`,`${year}-12-31`)).sort((a,b)=>a.start.localeCompare(b.start));
-const yr=u=>u.e.startsWith(String(year)),months=[...Array(12)].map((_,i)=>i+1),cur=m=>year===Y&&m===now.getMonth()+1?'now':'';
-view.innerHTML=`<section class="summary">${panel('前後7日間',tasks,inWeek,days())}${panel(year+'年',inY,yr)}${panel('今月（'+(now.getMonth()+1)+'月）',tasks,u=>u.e.startsWith(today.slice(0,7)))}</section>
-${todoHtml}
-<div class="bar"><h2>年間計画</h2><div><button data-act="prev" aria-label="前の年">‹</button> ${year}年 <button data-act="next" aria-label="次の年">›</button></div></div>
-<p class="legend"><span class="s-done">完了</span><span class="s-now">進行中</span><span class="s-late">やり残し</span><span class="s-ahead">先取り</span><span class="s-plan">予定</span></p>
-<div class="scroll"><table><tr><th>作物</th>${months.map(m=>`<th class="${cur(m)}">${m}月</th>`).join('')}</tr>
-${[...new Set(inY.map(t=>t.crop))].map(c=>{const ct=inY.filter(t=>t.crop===c);return `<tr><th>${esc(c)}<br><small>進捗 ${pct(avg(ct,yr))}</small></th><td colspan="12"><div class="lanes" style="--m:${year===Y?now.getMonth():-2};--t:${year===Y?pos(today)/372:-1}">${ct.map(t=>{
-const from=t.start<`${year}-01-01`?1:+t.start.slice(5,7),to=t.end>`${year}-12-31`?12:+t.end.slice(5,7);
-const x=t.start<`${year}-01-01`?0:pos(t.start),z=t.end>`${year}-12-31`?372:pos(t.end,true),gs=Math.min(x,341),ge=Math.max(z,gs+31),off=(x-gs)/(ge-gs)*100,w=(z-x)/(ge-gs)*100;
-const us=all(t).filter(yr),live=us.filter(u=>u.v!==2),d=live.filter(u=>u.v===1).length,
-s=us.some(isOver)?'late':us.some(isAhead)?'ahead':us.length&&rate(us)===1?'done':d||inRange(t,today,today)?'now':'plan',
-label={late:'やり残し',ahead:'先取り',done:'完了',now:'進行中',plan:'予定'}[s],period=`${md(t.start)}〜${md(t.end)}`;
-return `<button class="chip s-${s}" style="grid-column:${gs+1}/${ge+1}" data-open="${t.id}" data-month="${from===to?`${year}-${pad(from)}`:''}" title="${label} ${period}" aria-label="${esc(t.work)} ${period} ${label}"><b style="margin-left:${off}%">${esc(t.work)}</b><small style="margin-left:${off}%">${period}${live.length?`・${d}/${live.length}回`:''}</small><span class="span" style="margin-left:${off}%;width:${w}%">${ridge(live.length?d/live.length*100:0)}</span></button>`}).join('')}</div></td></tr>`}).join('')||'<tr><td colspan="13">この年の作業はありません。タスクのページで追加してください。</td></tr>'}
-</table></div>${sample}`;
-const th=view.querySelector('th.now');if(th)view.querySelector('.scroll').scrollLeft=th.offsetLeft-th.offsetWidth*2}
-function openCard(id){dlg.dataset.id=id;dlg.innerHTML=card(tasks.find(t=>t.id===id),scope)+'<p><button data-act="close">閉じる</button></p>';if(!dlg.open)dlg.showModal()}
-const row=(c={text:'',every:0},i='')=>`<div class="row" data-old="${i}"><input aria-label="チェック項目" value="${esc(c.text)}" placeholder="項目名"><select aria-label="頻度">${Object.entries(FREQ).map(([v,l])=>`<option value="${v}" ${+v===c.every?'selected':''}>${l}</option>`).join('')}</select><button type="button" data-act="unrow" aria-label="項目を外す">×</button></div>`;
-let removed=null;
-const pos=(d,end)=>{const[y,m,n]=d.split('-').map(Number);return (m-1)*31+Math.round((n-(end?0:1))/new Date(y,m,0).getDate()*31)};
-function openForm(id){dlg.dataset.back=dlg.open&&!dlg.querySelector('form')?id:'';const t=tasks.find(t=>t.id===id)||{crop:'',work:'',start:today,end:today,memo:'',checks:[]};
-dlg.innerHTML=`<form><h2>${id?'作業を編集':'作業を追加'}</h2>
-<label>作物名<input name="crop" required value="${esc(t.crop)}"></label><label>作業内容<input name="work" required value="${esc(t.work)}"></label>
-<label>開始日<input type="date" name="start" required value="${t.start}"></label><label>期限<input type="date" name="end" required value="${t.end}"></label>
-<div>チェック項目と頻度<div id="rows">${t.checks.map(row).join('')||row()}</div><button type="button" data-act="row">項目を追加</button></div>
-${id?'<p><small>開始日や頻度を変えると、記録の一部が引き継がれないことがあります。</small></p>':''}
-<label>メモ<input name="memo" value="${esc(t.memo)}"></label><p class="warn" id="err"></p><button class="main">保存する</button> <button type="button" data-act="close">やめる</button></form>`;
-if(!dlg.open)dlg.showModal();
-if(!id){const el=dlg.querySelector('form').elements;el.start.oninput=()=>{el.end.value=el.start.value}}
-dlg.querySelector('form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),crop=f.crop.trim(),work=f.work.trim();
-if(!crop||!work)return $('#err').textContent='作物名と作業内容を入力してください。';
-if(f.end<f.start)return $('#err').textContent='期限は開始日以降にしてください。';
-const checks=[...dlg.querySelectorAll('.row')].map(r=>{const text=r.querySelector('input').value.trim(),every=+r.querySelector('select').value,o=t.checks[r.dataset.old===''?-1:+r.dataset.old];return{text,every,log:o&&o.every===every?o.log:{}}}).filter(c=>c.text);
-if(!checks.length)checks.push({text:'作業完了',every:0,log:{}});
-const n={id:id||String(Date.now()),crop,work,start:f.start,end:f.end,memo:f.memo,checks};
-id?tasks[tasks.findIndex(x=>x.id===id)]=n:tasks.push(n);year=+f.start.slice(0,4);if(filter&&filter!==crop)filter='';save();const back=dlg.dataset.back;render();if(back){scope='';openCard(back)}else dlg.close()}}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-if(b.dataset.quick!==undefined){const c=tasks.find(t=>t.id===b.closest('[data-id]').dataset.id).checks[b.dataset.quick];c.log[b.dataset.k]=today;undo={c,k:b.dataset.k};save();if(calm)return render();b.closest('[data-id]').animate([{opacity:1},{opacity:0,transform:'translateX(48px)'}],{duration:350,fill:'forwards'}).onfinish=()=>render();return}
-if(b.dataset.act==='undo'){delete undo.c.log[undo.k];undo=null;save();return render()}
-if(b.dataset.list){list=b.dataset.list;return render()}
-if(b.dataset.open){scope=b.dataset.month;return openCard(b.dataset.open)}
-if(b.id==='mode'){const on=document.body.classList.toggle('edit');b.setAttribute('aria-pressed',on);b.textContent='編集モード：'+(on?'オン':'オフ');return}
-if(['edit','del','clear'].includes(b.dataset.act)&&!document.body.classList.contains('edit'))return;
-const a=b.dataset.act,id=b.closest('[data-id]')?.dataset.id;
-if(b.dataset.key){const c=tasks.find(t=>t.id===id).checks[b.dataset.i],k=b.dataset.key,r=c.log[k],v=((r===2?2:r?1:0)+1)%3;v?c.log[k]=v===1?today:2:delete c.log[k];save();
-const inDlg=dlg.contains(b),sel=`[data-id="${id}"] [data-i="${b.dataset.i}"][data-key="${k}"]`,top=dlg.scrollTop;render();
-if(inDlg){openCard(id);dlg.scrollTop=top}document.querySelector((inDlg?'#dlg ':'#view ')+(inDlg?sel.slice(sel.indexOf(' ')+1):sel))?.focus({preventScroll:true});return}
-if(a==='all'){if(dlg.contains(b)){scope='';openCard(id)}else b.closest('article').outerHTML=card(tasks.find(t=>t.id===id))}
-if(a==='add')openForm();if(a==='edit')openForm(id);if(a==='close'){const back=dlg.querySelector('form')&&dlg.dataset.back;back?openCard(back):dlg.close()}
-if(a==='row')$('#rows').insertAdjacentHTML('beforeend',row());if(a==='unrow')b.parentElement.remove();
-if(a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='もう一度押すと削除';return}const inDlg=dlg.contains(b);removed=tasks.find(t=>t.id===id);tasks=tasks.filter(t=>t.id!==id);save();render();if(inDlg)dlg.innerHTML='<p>削除しました。</p><button data-act="restore">元に戻す</button> <button data-act="close">閉じる</button>'}
-if(a==='restore'&&removed){tasks.push(removed);save();render();openCard(removed.id);removed=null}
-if(a==='clear'){tasks=tasks.filter(t=>!t.sample);save();render()}
-if(a==='prev'||a==='next'){year+=a==='next'?1:-1;render()}});
-document.addEventListener('change',e=>{if(e.target.id==='filter'){filter=e.target.value;render()}});
-const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,seen={},base=render;
-render=()=>{const y=window.scrollY,o=view.querySelector('.scroll'),at=o&&[o.scrollLeft,o.scrollTop];base();window.scrollTo(0,y);const sc=view.querySelector('.scroll');if(sc&&at){sc.scrollLeft=at[0];sc.scrollTop=at[1]}if(calm)return;
-view.querySelectorAll('.panel').forEach((el,n)=>{const num=el.querySelector('b.big');if(!num)return;
-const bars=[...el.querySelectorAll('.stack i')],w=bars.map(b=>b.style.width),to=parseInt(num.textContent),old=seen[n];seen[n]={to,w};
-bars.forEach((b,i)=>b.animate([{width:old?old.w[i]:'0%'},{width:w[i]}],{duration:700,easing:'ease-out'}))})};
-let downOut=false;
-const outside=e=>{const r=dlg.getBoundingClientRect();return e.target===dlg&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
-dlg.addEventListener('pointerdown',e=>downOut=outside(e));
-dlg.addEventListener('click',e=>{if(downOut&&outside(e)&&!dlg.querySelector('form'))dlg.close()});
-addEventListener('hashchange',()=>render());render();
-</script>
-</body>
-</html>
+const STORAGE_KEY = "agriplan_v4_state_2026";
+const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const JUN_LABELS = ["上", "中", "下"];
+const TOTAL_SLOTS = 36;
+const LANE_HEIGHT = 44;
+
+const CATEGORY_STYLES = {
+  prep: { label: "播種・育苗", bar: "bg-[#34C759]/10 text-[#1B5E20] border-[#34C759]/25" },
+  plant: { label: "定植・耕起", bar: "bg-[#007AFF]/10 text-[#004499] border-[#007AFF]/25" },
+  care: { label: "管理・防除", bar: "bg-[#FF9500]/10 text-[#8A4F00] border-[#FF9500]/25" },
+  harvest: { label: "収穫・出荷", bar: "bg-[#30D158]/12 text-[#165A29] border-[#30D158]/30" },
+  cleanup: { label: "片付け・土壌", bar: "bg-[#8E8E93]/12 text-[#3A3A3C] border-[#8E8E93]/25" }
+};
+
+function getProgressTone(pct) {
+  if (pct >= 90) {
+    return { bar: "bg-[#34C759]", text: "text-[#1E7E34]", badge: "bg-[#34C759]/12 text-[#1E7E34]", label: "予定通り" };
+  }
+  if (pct >= 70) {
+    return { bar: "bg-[#007AFF]", text: "text-[#0055B3]", badge: "bg-[#007AFF]/12 text-[#0055B3]", label: "やや遅れ" };
+  }
+  if (pct >= 40) {
+    return { bar: "bg-[#FF9500]", text: "text-[#9A5B00]", badge: "bg-[#FF9500]/15 text-[#9A5B00]", label: "遅延" };
+  }
+  return { bar: "bg-[#FF3B30]", text: "text-[#C41E17]", badge: "bg-[#FF3B30]/12 text-[#C41E17]", label: "大幅な遅延" };
+}
+
+const INITIAL_TASKS = [
+  {
+    id: "t-1",
+    crop: "トマト",
+    title: "畝立て・元肥散布",
+    category: "plant",
+    type: "milestone",
+    startDate: "2026-03-10",
+    endDate: "2026-03-25",
+    checks: [
+      { id: "c1", label: "土壌pH確認・苦土石灰", done: true },
+      { id: "c2", label: "堆肥・元肥投入", done: true },
+      { id: "c3", label: "マルチ張り・灌水チューブ", done: true }
+    ],
+    logs: []
+  },
+  {
+    id: "t-2",
+    crop: "トマト",
+    title: "定植・支柱立て",
+    category: "plant",
+    type: "milestone",
+    startDate: "2026-04-05",
+    endDate: "2026-04-15",
+    checks: [
+      { id: "c4", label: "苗の順化", done: true },
+      { id: "c5", label: "定植作業", done: true },
+      { id: "c6", label: "誘引紐セット", done: false }
+    ],
+    logs: []
+  },
+  {
+    id: "t-3",
+    crop: "トマト",
+    title: "芽かき・誘引",
+    category: "care",
+    type: "cycle",
+    startDate: "2026-05-01",
+    endDate: "2026-09-30",
+    maxIntervalDays: 10,
+    checks: [],
+    logs: [
+      { date: "2026-08-20", kind: "done", memo: "側枝整理" },
+      { date: "2026-08-28", kind: "skip", memo: "雨天のため見送り" }
+    ]
+  },
+  {
+    id: "t-4",
+    crop: "トマト",
+    title: "収穫・選果",
+    category: "harvest",
+    type: "cycle",
+    startDate: "2026-07-01",
+    endDate: "2026-10-15",
+    maxIntervalDays: 7,
+    checks: [],
+    logs: [{ date: "2026-09-10", kind: "done", memo: "箱詰め出荷" }]
+  },
+  {
+    id: "t-5",
+    crop: "トマト",
+    title: "追肥・灌水点検",
+    category: "care",
+    type: "milestone",
+    startDate: "2026-06-10",
+    endDate: "2026-06-25",
+    checks: [
+      { id: "c7", label: "液肥タンク確認", done: true },
+      { id: "c8", label: "追肥実施", done: false }
+    ],
+    logs: []
+  },
+  {
+    id: "t-6",
+    crop: "ナス",
+    title: "育苗・播種",
+    category: "prep",
+    type: "milestone",
+    startDate: "2026-02-15",
+    endDate: "2026-03-10",
+    checks: [
+      { id: "c9", label: "催芽処理", done: true },
+      { id: "c10", label: "セルトレイ播種", done: true }
+    ],
+    logs: []
+  },
+  {
+    id: "t-7",
+    crop: "ナス",
+    title: "秋冬土壌改良（先取り）",
+    category: "cleanup",
+    type: "milestone",
+    startDate: "2027-01-10",
+    endDate: "2027-02-10",
+    checks: [
+      { id: "c11", label: "残渣すき込み準備", done: true },
+      { id: "c12", label: "資材手配", done: false }
+    ],
+    logs: []
+  },
+  {
+    id: "t-8",
+    crop: "ニンジン",
+    title: "排水溝補修・明渠切り",
+    category: "cleanup",
+    type: "milestone",
+    startDate: "2026-11-01",
+    endDate: "2026-11-20",
+    checks: [
+      { id: "c13", label: "圃場外周の泥上げ", done: true },
+      { id: "c14", label: "排水口確認", done: false }
+    ],
+    logs: []
+  }
+];
+
+function parseDate(str) {
+  const [y, m, d] = str.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function addOneYear(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const nextYear = y + 1;
+  const lastDay = new Date(nextYear, m, 0).getDate();
+  return `${nextYear}-${String(m).padStart(2, "0")}-${String(Math.min(d, lastDay)).padStart(2, "0")}`;
+}
+
+function diffDays(fromStr, toStr) {
+  return Math.floor((parseDate(toStr) - parseDate(fromStr)) / 86400000);
+}
+
+function dateToJunIndex(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const jun = d <= 10 ? 0 : d <= 20 ? 1 : 2;
+  return { year: y, slot: (m - 1) * 3 + jun };
+}
+
+function getJunBucketsForTask(task, refDate) {
+  const start = dateToJunIndex(task.startDate);
+  const end = dateToJunIndex(task.endDate);
+  const ref = dateToJunIndex(refDate);
+  const startNum = start.year * TOTAL_SLOTS + start.slot;
+  const endNum = end.year * TOTAL_SLOTS + end.slot;
+  const refNum = ref.year * TOTAL_SLOTS + ref.slot;
+
+  const logsByBucket = new Map();
+  (task.logs || []).forEach((l) => {
+    const idx = dateToJunIndex(l.date);
+    const num = idx.year * TOTAL_SLOTS + idx.slot;
+    const prev = logsByBucket.get(num);
+    if (!prev || l.date > prev.date) {
+      logsByBucket.set(num, l);
+    }
+  });
+
+  const buckets = [];
+  for (let num = startNum; num <= endNum; num++) {
+    const year = Math.floor(num / TOTAL_SLOTS);
+    const slot = num % TOTAL_SLOTS;
+    const month = Math.floor(slot / 3) + 1;
+    const jun = slot % 3;
+    const day = jun === 0 ? 5 : jun === 1 ? 15 : 25;
+    const representativeDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const log = logsByBucket.get(num) || null;
+    const status = log
+      ? log.kind
+      : num < refNum
+      ? "missed"
+      : num === refNum
+      ? "current"
+      : "future";
+    buckets.push({
+      key: `${year}-${month}-${jun}`,
+      num,
+      label: `${month}月${JUN_LABELS[jun]}`,
+      representativeDate,
+      status,
+      log
+    });
+  }
+  return buckets;
+}
+
+function getLatestLogDate(task) {
+  if (!task.logs || task.logs.length === 0) return null;
+  return [...task.logs].sort((a, b) => b.date.localeCompare(a.date))[0].date;
+}
+
+function taskOverlapsMonth(task, year, month) {
+  const monthStart = new Date(year, month - 1, 1);
+  const monthEnd = new Date(year, month, 0);
+  return parseDate(task.startDate) <= monthEnd && parseDate(task.endDate) >= monthStart;
+}
+
+function taskOverlapsRange(task, startStr, endStr) {
+  return parseDate(task.startDate) <= parseDate(endStr) && parseDate(task.endDate) >= parseDate(startStr);
+}
+
+function shiftDateDays(dateStr, deltaDays) {
+  const d = parseDate(dateStr);
+  d.setDate(d.getDate() + deltaDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getDayOfYear(dateStr) {
+  const d = parseDate(dateStr);
+  const start = new Date(d.getFullYear(), 0, 1);
+  return Math.floor((d - start) / 86400000) + 1;
+}
+
+function getDaysInYear(year) {
+  const start = new Date(year, 0, 1);
+  const end = new Date(year + 1, 0, 1);
+  return Math.round((end - start) / 86400000);
+}
+
+function dateFromDayOfYear(year, dayOfYear) {
+  const d = new Date(year, 0, 1);
+  d.setDate(dayOfYear);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function csvEscape(val) {
+  const str = String(val ?? "");
+  return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
+
+function evaluateTask(task, refDate) {
+  const isAhead =
+    parseDate(task.startDate) > parseDate(refDate) &&
+    ((task.type === "milestone" && task.checks.some((c) => c.done)) ||
+      (task.type === "window" && (task.completed || (task.logs && task.logs.length > 0))) ||
+      (task.type === "cycle" && task.logs.length > 0));
+
+  // 単発ウィンドウ（例：3日間のどこかで1回だけ実施すれば完了）
+  if (task.type === "window") {
+    const isCompleted = Boolean(task.completed) || (task.logs || []).some((l) => l.kind === "done");
+    const isPastEnd = parseDate(task.endDate) < parseDate(refDate);
+    const isInWindow =
+      parseDate(task.startDate) <= parseDate(refDate) && parseDate(refDate) <= parseDate(task.endDate);
+    const isOverdue = !isCompleted && isPastEnd;
+
+    let status = "upcoming";
+    let reason = "期間前（待機）";
+    if (isCompleted) {
+      status = "done";
+      reason = "完了（期間内で1回実施済）";
+    } else if (isOverdue) {
+      status = "overdue";
+      reason = `実施ウィンドウを${diffDays(task.endDate, refDate)}日超過`;
+    } else if (isAhead) {
+      status = "ahead";
+      reason = "予定日より前に実施済";
+    } else if (isInWindow) {
+      status = "active";
+      reason = `実施ウィンドウ中（${task.startDate}〜${task.endDate}で1回）`;
+    }
+
+    return {
+      type: "window",
+      progress: isCompleted ? 100 : 0,
+      isCompleted,
+      isOverdue,
+      isAhead,
+      status,
+      reason
+    };
+  }
+
+  if (task.type === "milestone") {
+    const total = task.checks.length || 1;
+    const doneCount = task.checks.filter((c) => c.done).length;
+    const progress = Math.round((doneCount / total) * 100);
+    const isCompleted = progress === 100;
+    const isOverdue = !isCompleted && parseDate(task.endDate) < parseDate(refDate);
+
+    let status = "active";
+    let reason = `${doneCount}/${total} 完了`;
+    if (isCompleted) {
+      status = "done";
+      reason = "完了";
+    } else if (isOverdue) {
+      status = "overdue";
+      reason = `期限を${diffDays(task.endDate, refDate)}日超過`;
+    } else if (isAhead) {
+      status = "ahead";
+      reason = "開始予定より前倒しで着手";
+    }
+
+    return { type: "milestone", progress, isCompleted, isOverdue, isAhead, status, reason };
+  }
+
+  const inWindow =
+    parseDate(task.startDate) <= parseDate(refDate) &&
+    parseDate(refDate) <= parseDate(task.endDate);
+  const pastWindow = parseDate(task.endDate) < parseDate(refDate);
+  const latestDate = getLatestLogDate(task);
+  const intervalDays = Math.max(1, Number(task.maxIntervalDays) || 10);
+  const elapsed = latestDate ? diffDays(latestDate, refDate) : diffDays(task.startDate, refDate);
+  const ratio = elapsed / intervalDays;
+
+  // 期間全体の必要回数（例：100日 ÷ 7日おき ≒ 15回）と、基準日時点までの期待回数
+  const totalSpanDays = Math.max(1, diffDays(task.startDate, task.endDate) + 1);
+  const totalExpectedRuns = Math.max(1, Math.ceil(totalSpanDays / intervalDays));
+  const refEnd = pastWindow ? task.endDate : refDate;
+  const elapsedSpanDays = Math.max(0, diffDays(task.startDate, refEnd) + 1);
+  const expectedRunsSoFar =
+    parseDate(refDate) < parseDate(task.startDate)
+      ? 0
+      : Math.max(1, Math.ceil(Math.min(elapsedSpanDays, totalSpanDays) / intervalDays));
+
+  const resolvedLogsCount = (task.logs || []).filter(
+    (l) => l.kind === "done" || l.kind === "skip"
+  ).length;
+
+  // 旬バケット単位の補助情報（「不要(skip)」も完了扱い）
+  const buckets = getJunBucketsForTask(task, refDate);
+  const elapsedBuckets = buckets.filter((b) => b.status !== "future");
+  const resolvedCount = elapsedBuckets.filter((b) => b.status === "done" || b.status === "skip").length;
+  const missedCount = elapsedBuckets.filter((b) => b.status === "missed").length;
+
+  // 「何日おき」の必要回数ベース進捗率（期間終了後は必要回数達成で100%、未達でも実施分を忠実に反映）
+  const intervalProgress =
+    expectedRunsSoFar === 0
+      ? 100
+      : Math.min(100, Math.round((resolvedLogsCount / expectedRunsSoFar) * 100));
+
+  let status = "healthy";
+  let isOverdue = false;
+  let reason = latestDate
+    ? `良好（${intervalDays}日おき・最終 ${latestDate}）`
+    : `良好（${intervalDays}日おき・待機中）`;
+
+  if (pastWindow) {
+    const completedAll = resolvedLogsCount >= totalExpectedRuns || missedCount === 0;
+    status = completedAll ? "done" : "overdue";
+    isOverdue = !completedAll;
+    reason = completedAll
+      ? `期間終了（${intervalDays}日おき・対応済 ${resolvedLogsCount}/${totalExpectedRuns}回）`
+      : `期間終了（${intervalDays}日おき・${resolvedLogsCount}/${totalExpectedRuns}回）`;
+  } else if (!inWindow && !isAhead) {
+    status = "upcoming";
+    reason = `期間前（${intervalDays}日おき）`;
+  } else if (resolvedLogsCount >= expectedRunsSoFar && missedCount === 0) {
+    status = "done";
+    reason = `予定通り（${intervalDays}日おき・${resolvedLogsCount}/${expectedRunsSoFar}回対応済）`;
+  } else if (elapsed > intervalDays && resolvedLogsCount < expectedRunsSoFar) {
+    status = "overdue";
+    isOverdue = true;
+    reason = latestDate
+      ? `${intervalDays}日おき超過（前回から${elapsed}日・${resolvedLogsCount}/${expectedRunsSoFar}回）`
+      : `${intervalDays}日おき未実施（${resolvedLogsCount}/${expectedRunsSoFar}回）`;
+  } else if (ratio >= 0.8) {
+    status = "warning";
+    reason = `確認時期（${intervalDays}日おき・${elapsed}/${intervalDays}日経過）`;
+  } else if (isAhead) {
+    status = "ahead";
+    reason = "期間前に記録あり";
+  }
+
+  return {
+    type: "cycle",
+    progress: pastWindow
+      ? Math.min(100, Math.round((resolvedLogsCount / totalExpectedRuns) * 100))
+      : intervalProgress,
+    isCompleted: status === "done",
+    isOverdue,
+    isAhead,
+    status,
+    reason,
+    elapsed,
+    maxInterval: intervalDays,
+    expectedRunsSoFar,
+    totalExpectedRuns,
+    resolvedLogsCount,
+    latestDate
+  };
+}
+
+function packCropLanes(entries, year) {
+  const yearStart = year * TOTAL_SLOTS;
+  const yearEnd = yearStart + TOTAL_SLOTS - 1;
+
+  const items = entries
+    .map(({ task, meta }) => {
+      const s = dateToJunIndex(task.startDate);
+      const e = dateToJunIndex(task.endDate);
+      const startNum = s.year * TOTAL_SLOTS + s.slot;
+      const endNum = e.year * TOTAL_SLOTS + e.slot;
+
+      if (endNum < yearStart || startNum > yearEnd) return null;
+
+      const startSlot = Math.max(0, startNum - yearStart);
+      const endSlot = Math.min(TOTAL_SLOTS - 1, endNum - yearStart);
+      const spanSlots = endSlot - startSlot + 1;
+      const isShort = spanSlots < 4;
+      const labelExtraSlots = isShort ? 4 : 0;
+      const occupyEnd = Math.min(TOTAL_SLOTS - 1, endSlot + labelExtraSlots);
+
+      return {
+        task,
+        meta,
+        geo: {
+          startSlot,
+          endSlot,
+          occupyEnd,
+          leftPct: (startSlot / TOTAL_SLOTS) * 100,
+          widthPct: (spanSlots / TOTAL_SLOTS) * 100,
+          isShort,
+          isClippedLeft: startNum < yearStart,
+          isClippedRight: endNum > yearEnd
+        }
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.geo.startSlot - b.geo.startSlot || b.geo.endSlot - a.geo.endSlot);
+
+  const lanes = [];
+  const laneEnds = [];
+
+  for (const item of items) {
+    let laneIdx = laneEnds.findIndex((end) => end < item.geo.startSlot);
+    if (laneIdx === -1) {
+      laneIdx = lanes.length;
+      lanes.push([item]);
+      laneEnds.push(item.geo.occupyEnd);
+    } else {
+      lanes[laneIdx].push(item);
+      laneEnds[laneIdx] = item.geo.occupyEnd;
+    }
+  }
+
+  return lanes;
+}
+
+export default function App() {
+  const [tasks, setTasks] = useState(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : INITIAL_TASKS;
+    } catch {
+      return INITIAL_TASKS;
+    }
+  });
+  const [tab, setTab] = useState("plan");
+  const [refDate, setRefDate] = useState("2026-12-23");
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [logMemo, setLogMemo] = useState("");
+  const [newCheckLabel, setNewCheckLabel] = useState("");
+  const [notice, setNotice] = useState("");
+  const [confirmCopyOpen, setConfirmCopyOpen] = useState(false);
+  const [focusView, setFocusView] = useState(null); // null | "recent7" | "overdue" | "ahead"
+  const [showTaskForm, setShowTaskForm] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [taskSortMode, setTaskSortMode] = useState("crop"); // "crop" | "updated"
+  const [expandedCrops, setExpandedCrops] = useState({});
+  const [selectedMonth, setSelectedMonth] = useState(null); // 月ヘッダーをクリックしたときの「月全体」ハイライト
+
+  const [form, setForm] = useState({
+    crop: "",
+    title: "",
+    category: "care",
+    type: "milestone",
+    startDate: "2026-05-01",
+    endDate: "2026-05-31",
+    maxIntervalDays: 7,
+    checksText: "資材準備\n実施\n片付け"
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    } catch {}
+  }, [tasks]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const refYear = Number(refDate.slice(0, 4)) || 2026;
+  const refMonth = Number(refDate.slice(5, 7)) || 12;
+  const refJun = dateToJunIndex(refDate);
+  const activeSlot = refJun.year === refYear ? refJun.slot : -1;
+  const daysInRefYear = getDaysInYear(refYear);
+  const refDayOfYear = Math.min(daysInRefYear, Math.max(1, getDayOfYear(refDate)));
+  const refDatePct = ((refDayOfYear - 0.5) / daysInRefYear) * 100;
+
+  const evaluated = useMemo(
+    () => tasks.map((t) => ({ task: t, meta: evaluateTask(t, refDate) })),
+    [tasks, refDate]
+  );
+
+  const metrics = useMemo(() => {
+    // 工程(milestone)と単発ウィンドウ(window)を「本当に必要な作業」として進捗率に集計
+    const progressTasks = evaluated.filter(
+      (x) => x.task.type === "milestone" || x.task.type === "window"
+    );
+    const cycles = evaluated.filter((x) => x.task.type === "cycle");
+
+    const yearMilestoneAvg =
+      progressTasks.length > 0
+        ? Math.round(
+            progressTasks.reduce((acc, x) => acc + x.meta.progress, 0) / progressTasks.length
+          )
+        : 0;
+
+    const cycleHealthyCount = cycles.filter((x) => !x.meta.isOverdue).length;
+    const cycleHealthPct =
+      cycles.length > 0 ? Math.round((cycleHealthyCount / cycles.length) * 100) : 100;
+
+    const monthItems = evaluated.filter((x) => taskOverlapsMonth(x.task, refYear, refMonth));
+    const monthProgressTasks = monthItems.filter(
+      (x) => x.task.type === "milestone" || x.task.type === "window"
+    );
+    const monthMilestoneAvg =
+      monthProgressTasks.length > 0
+        ? Math.round(
+            monthProgressTasks.reduce((acc, x) => acc + x.meta.progress, 0) /
+              monthProgressTasks.length
+          )
+        : 100;
+
+    // 直近7日（基準日-6日〜基準日）の進捗率・健全度
+    const rangeStart = shiftDateDays(refDate, -6);
+    const recentItems = evaluated.filter((x) => taskOverlapsRange(x.task, rangeStart, refDate));
+    const recentProgressTasks = recentItems.filter(
+      (x) => x.task.type === "milestone" || x.task.type === "window"
+    );
+    const recentCycles = recentItems.filter((x) => x.task.type === "cycle");
+    const recentMilestoneAvg =
+      recentProgressTasks.length > 0
+        ? Math.round(
+            recentProgressTasks.reduce((acc, x) => acc + x.meta.progress, 0) /
+              recentProgressTasks.length
+          )
+        : 100;
+    const recentCycleHealthy = recentCycles.filter((x) => !x.meta.isOverdue).length;
+    const recentLogsCount = recentCycles.reduce(
+      (acc, x) =>
+        acc + (x.task.logs || []).filter((l) => l.date >= rangeStart && l.date <= refDate).length,
+      0
+    );
+
+    const aheadItems = evaluated.filter((x) => x.meta.isAhead);
+    const overdueItems = evaluated.filter((x) => x.meta.isOverdue);
+
+    return {
+      yearMilestoneAvg,
+      cycleHealthyCount,
+      cycleTotalCount: cycles.length,
+      cycleHealthPct,
+      monthItems,
+      monthMilestoneAvg,
+      recentRangeLabel: `${rangeStart.slice(5)}〜${refDate.slice(5)}`,
+      recentItems,
+      recentMilestoneAvg,
+      recentCycleHealthy,
+      recentCycleTotal: recentCycles.length,
+      recentLogsCount,
+      aheadItems,
+      overdueItems
+    };
+  }, [evaluated, refYear, refMonth, refDate]);
+
+  const crops = useMemo(() => Array.from(new Set(tasks.map((t) => t.crop))), [tasks]);
+  const selectedEntry = evaluated.find((x) => x.task.id === selectedTaskId) || null;
+
+  function barBadgeStyle(meta, task) {
+    if (meta.isOverdue) {
+      return "bg-[#FF3B30]/10 text-[#C41E17] border-[#FF3B30]/30 shadow-[0_1px_2px_rgba(255,59,48,0.08)]";
+    }
+    if (meta.isAhead) {
+      return "bg-[#007AFF]/10 text-[#0055B3] border-[#007AFF]/25 shadow-[0_1px_2px_rgba(0,122,255,0.08)]";
+    }
+    if (meta.status === "done") {
+      return "bg-[#34C759]/10 text-[#1E7E34] border-[#34C759]/25 shadow-[0_1px_2px_rgba(52,199,89,0.08)]";
+    }
+    if (meta.status === "warning") {
+      return "bg-[#FF9500]/12 text-[#9A5B00] border-[#FF9500]/30 shadow-[0_1px_2px_rgba(255,149,0,0.08)]";
+    }
+    return CATEGORY_STYLES[task.category]?.bar || "bg-[#F2F2F7] text-[#1D1D1F] border-black/10";
+  }
+
+  function barDotColor(meta) {
+    if (meta.isOverdue) return "bg-[#FF3B30]";
+    if (meta.isAhead) return "bg-[#007AFF]";
+    if (meta.status === "done") return "bg-[#34C759]";
+    if (meta.status === "warning") return "bg-[#FF9500]";
+    return "bg-[#8E8E93]";
+  }
+
+  function executeCopyToNextYear() {
+    const nextTasks = tasks.map((t) => ({
+      ...t,
+      startDate: addOneYear(t.startDate),
+      endDate: addOneYear(t.endDate),
+      checks: (t.checks || []).map((c) => ({ ...c, done: false })),
+      logs: []
+    }));
+    const nextRefDate = addOneYear(refDate);
+    setTasks(nextTasks);
+    setRefDate(nextRefDate);
+    setSelectedTaskId(null);
+    setEditingTaskId(null);
+    setConfirmCopyOpen(false);
+    setNotice(`次年度（基準日 ${nextRefDate}）へ作付けをコピーしました。`);
+  }
+
+  function handleExportCsv() {
+    const header = [
+      "ID",
+      "作物名",
+      "作業内容",
+      "管理方式",
+      "カテゴリ",
+      "開始日",
+      "終了日",
+      "進捗率(%)",
+      "ステータス",
+      "判定理由",
+      "最大許容間隔(日)",
+      "チェック完了数/総数",
+      "継続ログ件数",
+      "最終ログ日"
+    ];
+
+    const statusLabelMap = {
+      done: "完了/期間終了",
+      overdue: "やり残し",
+      ahead: "先取り",
+      warning: "確認時期",
+      healthy: "良好(待機中)",
+      upcoming: "期間前",
+      active: "進行中"
+    };
+
+    const rows = evaluated.map(({ task, meta }) => {
+      const checkSummary =
+        task.type === "milestone"
+          ? `${task.checks.filter((c) => c.done).length}/${task.checks.length}`
+          : task.type === "window"
+          ? meta.isCompleted
+            ? "1/1"
+            : "0/1"
+          : "";
+      const latestLog = task.type === "cycle" ? getLatestLogDate(task) || "" : "";
+      return [
+        task.id,
+        task.crop,
+        task.title,
+        task.type === "milestone" ? "工程(チェック率)" : "継続管理(間隔監視)",
+        CATEGORY_STYLES[task.category]?.label || task.category,
+        task.startDate,
+        task.endDate,
+        task.type === "milestone" ? meta.progress : "",
+        statusLabelMap[meta.status] || meta.status,
+        meta.reason,
+        task.type === "cycle" ? task.maxIntervalDays : "",
+        checkSummary,
+        task.type === "cycle" ? task.logs.length : "",
+        latestLog
+      ]
+        .map(csvEscape)
+        .join(",");
+    });
+
+    const csvContent = "\uFEFF" + [header.map(csvEscape).join(","), ...rows].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `agriplan_${refYear}_${refDate}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setNotice(`CSVをエクスポートしました（agriplan_${refYear}_${refDate}.csv）`);
+  }
+
+  function toggleCheck(taskId, checkId) {
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              checks: t.checks.map((c) => (c.id === checkId ? { ...c, done: !c.done } : c))
+            }
+          : t
+      )
+    );
+  }
+
+  function addCheckItem(taskId) {
+    const label = newCheckLabel.trim();
+    if (!label) return;
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? { ...t, checks: [...t.checks, { id: "c-" + Date.now(), label, done: false }] }
+          : t
+      )
+    );
+    setNewCheckLabel("");
+  }
+
+  function recordCycleLog(taskId, kind, targetDate = refDate) {
+    const defaultMemo =
+      kind === "done" ? "実施記録" : "不要（作業なし）・見送り";
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              logs: [
+                ...t.logs,
+                {
+                  date: targetDate,
+                  kind,
+                  memo: logMemo.trim() || defaultMemo
+                }
+              ]
+            }
+          : t
+      )
+    );
+    setLogMemo("");
+  }
+
+  // 旬バケットをクリックしたときに「実施済 → 不要（作業なし） → 未記録」を切り替える
+  function cycleJunBucketStatus(taskId, bucket) {
+    const targetJun = dateToJunIndex(bucket.representativeDate);
+    const targetNum = targetJun.year * TOTAL_SLOTS + targetJun.slot;
+
+    setTasks((prev) =>
+      prev.map((t) => {
+        if (t.id !== taskId) return t;
+        const otherLogs = (t.logs || []).filter((l) => {
+          const idx = dateToJunIndex(l.date);
+          return idx.year * TOTAL_SLOTS + idx.slot !== targetNum;
+        });
+
+        if (bucket.status === "done") {
+          return {
+            ...t,
+            logs: [
+              ...otherLogs,
+              { date: bucket.representativeDate, kind: "skip", memo: "不要（今回は作業なし）" }
+            ]
+          };
+        }
+        if (bucket.status === "skip") {
+          return {
+            ...t,
+            logs: otherLogs
+          };
+        }
+        return {
+          ...t,
+          logs: [
+            ...otherLogs,
+            { date: bucket.representativeDate, kind: "done", memo: "実施済（旬記録）" }
+          ]
+        };
+      })
+    );
+  }
+
+  function toggleWindowCompleted(taskId) {
+    setTasks((prev) =>
+      prev.map((t) => {
+        if (t.id !== taskId) return t;
+        const nextCompleted = !t.completed;
+        return {
+          ...t,
+          completed: nextCompleted,
+          logs: nextCompleted
+            ? [...(t.logs || []), { date: refDate, kind: "done", memo: "期間内で1回実施" }]
+            : t.logs || []
+        };
+      })
+    );
+  }
+
+  function startEdit(task) {
+    setIsEditMode(true);
+    setEditingTaskId(task.id);
+    setForm({
+      crop: task.crop,
+      title: task.title,
+      category: task.category,
+      type: task.type,
+      startDate: task.startDate,
+      endDate: task.endDate,
+      maxIntervalDays: task.maxIntervalDays || 7,
+      checksText: (task.checks || []).map((c) => c.label).join("\n")
+    });
+    setShowTaskForm(true);
+    setTab("tasks");
+  }
+
+  function resetForm() {
+    setEditingTaskId(null);
+    setShowTaskForm(false);
+    setForm({
+      crop: "",
+      title: "",
+      category: "care",
+      type: "milestone",
+      startDate: `${refYear}-05-01`,
+      endDate: `${refYear}-05-31`,
+      maxIntervalDays: 7,
+      checksText: "資材準備\n実施\n片付け"
+    });
+  }
+
+  function handleSaveTask(e) {
+    e.preventDefault();
+    if (!form.crop.trim() || !form.title.trim()) return;
+
+    const existing = tasks.find((t) => t.id === editingTaskId);
+    const labels = form.checksText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const checks =
+      form.type === "milestone"
+        ? labels.map((label, i) => {
+            const prevCheck = existing?.checks?.[i];
+            return {
+              id: prevCheck?.id || `c-${Date.now()}-${i}`,
+              label,
+              done: prevCheck?.label === label ? prevCheck.done : false
+            };
+          })
+        : [];
+
+    const payload = {
+      id: editingTaskId || `t-${Date.now()}`,
+      crop: form.crop.trim(),
+      title: form.title.trim(),
+      category: form.category,
+      type: form.type,
+      startDate: form.startDate,
+      endDate: form.endDate,
+      maxIntervalDays: Math.max(1, Number(form.maxIntervalDays) || 7),
+      completed: form.type === "window" ? Boolean(existing?.completed) : false,
+      checks,
+      logs: existing?.logs || []
+    };
+
+    setTasks((prev) =>
+      editingTaskId ? prev.map((t) => (t.id === editingTaskId ? payload : t)) : [...prev, payload]
+    );
+    resetForm();
+    setTab("plan");
+  }
+
+  function deleteTask(taskId) {
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+    if (selectedTaskId === taskId) setSelectedTaskId(null);
+    if (editingTaskId === taskId) resetForm();
+  }
+
+  return (
+    <div
+      className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col"
+      style={{
+        fontFamily:
+          '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Hiragino Sans", "Noto Sans JP", sans-serif'
+      }}
+    >
+      <header className="bg-white/80 backdrop-blur-2xl border-b border-black/[0.06] sticky top-0 z-20">
+        <div className="max-w-full mx-auto px-4 lg:px-6 py-2.5 grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+          {/* 左：ブランド名 */}
+          <div className="flex items-center justify-between lg:justify-start gap-2">
+            <span className="font-semibold tracking-tight text-lg text-[#1D1D1F]">
+              AgriPlan
+            </span>
+            <span className="text-[11px] font-medium text-[#86868B] bg-[#F2F2F7] px-2 py-0.5 rounded-full">
+              {refYear}年
+            </span>
+          </div>
+
+          {/* 中央：iOSセグメントコントロール */}
+          <nav className="flex bg-[#E8E8ED]/80 p-0.5 rounded-full justify-self-center w-fit">
+            <button
+              onClick={() => setTab("plan")}
+              className={`px-4 py-1.5 text-xs sm:text-sm rounded-full font-medium transition ${
+                tab === "plan"
+                  ? "bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
+                  : "text-[#6E6E73] hover:text-[#1D1D1F]"
+              }`}
+            >
+              年間計画・進捗
+            </button>
+            <button
+              onClick={() => setTab("tasks")}
+              className={`px-4 py-1.5 text-xs sm:text-sm rounded-full font-medium transition ${
+                tab === "tasks"
+                  ? "bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
+                  : "text-[#6E6E73] hover:text-[#1D1D1F]"
+              }`}
+            >
+              タスク設定
+            </button>
+          </nav>
+
+          {/* 右：基準日＆アクションボタン */}
+          <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+            <div className="flex items-center gap-1.5 bg-[#F2F2F7] border border-black/[0.04] rounded-full px-2.5 py-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedMonth(null);
+                  setRefDate(shiftDateDays(refDate, -1));
+                }}
+                title="前日へ"
+                className="w-5 h-5 flex items-center justify-center rounded-full bg-white text-[#1D1D1F] shadow-2xs hover:bg-slate-50"
+              >
+                ‹
+              </button>
+              <input
+                type="date"
+                value={refDate}
+                onChange={(e) => {
+                  setSelectedMonth(null);
+                  setRefDate(e.target.value);
+                }}
+                className="border-0 bg-transparent tabular-nums text-xs font-medium text-[#1D1D1F] focus:outline-none"
+              />
+              <input
+                type="range"
+                min={1}
+                max={daysInRefYear}
+                value={refDayOfYear}
+                onChange={(e) => {
+                  setSelectedMonth(null);
+                  setRefDate(dateFromDayOfYear(refYear, Number(e.target.value)));
+                }}
+                aria-label="基準日をバーで移動"
+                title={`${refYear}年1月1日〜12月31日をスライド`}
+                className="w-20 sm:w-28 h-1 bg-black/15 rounded-full appearance-none cursor-pointer accent-[#FF3B30]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedMonth(null);
+                  setRefDate(shiftDateDays(refDate, 1));
+                }}
+                title="翌日へ"
+                className="w-5 h-5 flex items-center justify-center rounded-full bg-white text-[#1D1D1F] shadow-2xs hover:bg-slate-50"
+              >
+                ›
+              </button>
+            </div>
+            <button
+              onClick={() => setConfirmCopyOpen(true)}
+              className="px-3 py-1.5 rounded-full text-[#1D1D1F] bg-[#F2F2F7] hover:bg-[#E5E5EA] font-medium transition"
+            >
+              次年度へ
+            </button>
+            <button
+              onClick={handleExportCsv}
+              className="px-3.5 py-1.5 bg-[#F2F2F7] text-[#1D1D1F] rounded-full hover:bg-[#E5E5EA] font-medium transition"
+            >
+              CSV出力
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsEditMode((prev) => {
+                  const next = !prev;
+                  if (!next) {
+                    setShowTaskForm(false);
+                    setEditingTaskId(null);
+                  }
+                  return next;
+                });
+              }}
+              aria-pressed={isEditMode}
+              title={isEditMode ? "編集モードを終了" : "編集モードに切替"}
+              className={`px-3 py-1.5 rounded-full font-medium transition ${
+                isEditMode
+                  ? "bg-[#FF9500] text-white shadow-2xs"
+                  : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
+              }`}
+            >
+              {isEditMode ? "完了" : "編集"}
+            </button>
+            <button
+              onClick={() => {
+                setTasks(INITIAL_TASKS);
+                setRefDate("2026-12-23");
+                try {
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_TASKS));
+                } catch {}
+                setNotice("初期サンプルデータに戻しました。");
+              }}
+              className="px-2.5 py-1.5 rounded-full text-[#86868B] hover:text-[#1D1D1F] hover:bg-[#F2F2F7] transition"
+            >
+              初期化
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {notice && (
+        <div className="max-w-full w-full mx-auto px-3 lg:px-5 pt-2.5">
+          <div className="bg-[#1D1D1F]/90 backdrop-blur-md text-white text-xs px-4 py-2 rounded-2xl shadow-md inline-block">
+            {notice}
+          </div>
+        </div>
+      )}
+
+      <main className="max-w-full w-full mx-auto px-3 lg:px-5 py-4 space-y-4 flex-1">
+        {/* 進捗率ダッシュボード（達成率の段階別カラー） */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {[
+            {
+              title: `今年の進捗率（${refYear}年）`,
+              value: metrics.yearMilestoneAvg,
+              sub: `工程タスク平均 / 管理健全度 ${metrics.cycleHealthPct}% (${metrics.cycleHealthyCount}/${metrics.cycleTotalCount})`
+            },
+            {
+              title: `今月の進捗率（${refMonth}月）`,
+              value: metrics.monthMilestoneAvg,
+              sub: `対象 ${metrics.monthItems.length} 件（遅延 ${metrics.monthItems.filter((x) => x.meta.isOverdue).length} 件）`
+            },
+            {
+              title: `直近7日の進捗率（${metrics.recentRangeLabel}）`,
+              value: metrics.recentMilestoneAvg,
+              sub: `対象 ${metrics.recentItems.length} 件 / 継続記録 ${metrics.recentLogsCount} 件`
+            }
+          ].map((card) => {
+            const tone = getProgressTone(card.value);
+            return (
+              <div
+                key={card.title}
+                className="bg-white rounded-2xl p-4 shadow-[0_1px_4px_rgba(0,0,0,0.04)] border border-black/[0.05]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#6E6E73]">{card.title}</span>
+                </div>
+                <div className="flex items-baseline gap-2.5 mt-1.5">
+                  <span className={`text-2xl font-semibold tabular-nums tracking-tight ${tone.text}`}>
+                    {card.value}%
+                  </span>
+                  <span className={`text-sm font-semibold px-2.5 py-0.5 rounded-full ${tone.badge}`}>
+                    {tone.label}
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-[#E8E8ED] rounded-full overflow-hidden mt-2">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${tone.bar}`}
+                    style={{ width: `${Math.max(0, Math.min(100, card.value))}%` }}
+                  />
+                </div>
+                <div className="text-[11px] text-[#86868B] mt-2">{card.sub}</div>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* 専用ビュー切替バー（iOSピル型フィルター） */}
+        <section className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl px-4 py-2.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] border border-black/5">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-[#6E6E73] mr-1">絞り込み表示:</span>
+            <button
+              type="button"
+              onClick={() => setFocusView("recent7")}
+              className={`px-3.5 py-1.5 rounded-full font-medium transition ${
+                focusView === "recent7"
+                  ? "bg-[#007AFF] text-white shadow-2xs"
+                  : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
+              }`}
+            >
+              直近7日 ({metrics.recentItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFocusView("overdue")}
+              className={`px-3.5 py-1.5 rounded-full font-medium transition ${
+                focusView === "overdue"
+                  ? "bg-[#FF3B30] text-white shadow-2xs"
+                  : "bg-[#FF3B30]/10 text-[#FF3B30] hover:bg-[#FF3B30]/20"
+              }`}
+            >
+              やり残し ({metrics.overdueItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFocusView("ahead")}
+              className={`px-3.5 py-1.5 rounded-full font-medium transition ${
+                focusView === "ahead"
+                  ? "bg-[#007AFF] text-white shadow-2xs"
+                  : "bg-[#007AFF]/10 text-[#007AFF] hover:bg-[#007AFF]/20"
+              }`}
+            >
+              先取り ({metrics.aheadItems.length})
+            </button>
+          </div>
+          {focusView && (
+            <button
+              type="button"
+              onClick={() => setFocusView(null)}
+              className="text-xs text-[#007AFF] hover:underline font-medium"
+            >
+              一覧を閉じる
+            </button>
+          )}
+        </section>
+
+        {/* 選択中の専用タスク一覧パネル */}
+        {focusView && (
+          <section
+            className={`border rounded-xl p-4 space-y-3 ${
+              focusView === "recent7"
+                ? "bg-white border-slate-300"
+                : focusView === "overdue"
+                ? "bg-red-50/70 border-red-200"
+                : "bg-sky-50/70 border-sky-200"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  {focusView === "recent7" && `直近7日（${metrics.recentRangeLabel}・今やるべき作業）`}
+                  {focusView === "overdue" && "やり残し（期限超過・間隔超過）"}
+                  {focusView === "ahead" && "先取り（開始予定日より前に着手）"}
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {focusView === "recent7" &&
+                    "基準日を含む直近7日間に該当する作業です。クリックしてチェックや実施/見送り記録を行えます。"}
+                  {focusView === "overdue" &&
+                    "期限超過の工程タスク、または許容間隔を超えた継続管理タスクのみを表示しています。"}
+                  {focusView === "ahead" &&
+                    "開始予定日より前に着手・記録が入ったタスクを表示しています。"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFocusView(null)}
+                className="text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              >
+                閉じる
+              </button>
+            </div>
+
+            {(() => {
+              const items =
+                focusView === "recent7"
+                  ? metrics.recentItems
+                  : focusView === "overdue"
+                  ? metrics.overdueItems
+                  : metrics.aheadItems;
+
+              if (items.length === 0) {
+                return (
+                  <div className="bg-white/90 border border-slate-200 rounded-lg p-4 text-xs text-slate-500">
+                    該当するタスクはありません。
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  {items.map(({ task, meta }) => (
+                    <div
+                      key={task.id}
+                      className="relative bg-white border border-slate-200 hover:border-slate-400 rounded-xl p-3.5 transition shadow-2xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTaskId(task.id)}
+                        className="text-left w-full cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2 pr-14">
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
+                            {task.crop}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {task.type === "milestone" ? "工程" : "継続管理"}
+                          </span>
+                        </div>
+                        <div className="text-sm font-semibold text-slate-900 mt-1.5">{task.title}</div>
+                        <div className="text-xs text-slate-500 mt-1 tabular-nums">
+                          {task.startDate} 〜 {task.endDate}
+                        </div>
+                        <div
+                          className={`text-xs font-medium mt-1.5 ${
+                            meta.isOverdue
+                              ? "text-red-700"
+                              : meta.isAhead
+                              ? "text-sky-700"
+                              : "text-slate-700"
+                          }`}
+                        >
+                          {meta.reason}
+                        </div>
+                      </button>
+
+                      {isEditMode && focusView === "overdue" && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteTask(task.id);
+                            setNotice(`「${task.crop}：${task.title}」を削除しました。`);
+                          }}
+                          className="absolute top-3 right-3 px-2.5 py-1 text-[11px] font-medium text-[#FF3B30] bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 rounded-full transition cursor-pointer"
+                        >
+                          削除
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </section>
+        )}
+
+        {tab === "plan" ? (
+          <section className="bg-white rounded-3xl overflow-hidden shadow-[0_2px_16px_rgba(0,0,0,0.04)] border border-black/[0.05]">
+            <div className="px-5 py-3.5 border-b border-black/[0.05] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E6E73]">
+              <div className="flex items-center gap-2.5">
+                <span className="font-semibold text-[#1D1D1F] text-sm tracking-tight">
+                  年間計画マトリクス
+                </span>
+                <span className="text-[11px] text-[#86868B]">
+                  作物名をクリックで詳細展開
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <i className="w-2 h-2 rounded-full bg-[#FF3B30] inline-block" /> 基準日 ({refDate.slice(5)})
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <i className="w-2.5 h-2.5 rounded-full bg-[#34C759] inline-block" /> 完了
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <i className="w-2.5 h-2.5 rounded-full bg-[#007AFF] inline-block" /> 先取り
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <i className="w-2.5 h-2.5 rounded-full bg-[#FF9500] inline-block" /> 確認時期
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <div className="min-w-[960px] lg:min-w-0 w-full relative">
+                {/* 2段ヘッダー */}
+                <div className="flex border-b border-black/[0.06] bg-[#FAFAFC] text-[11px]">
+                  <div className="w-28 lg:w-32 shrink-0 px-3 py-2 font-semibold text-[#6E6E73] sticky left-0 z-20 bg-[#FAFAFC]/95 backdrop-blur-md border-r border-black/[0.06] flex items-center">
+                    作物名
+                  </div>
+                  <div className="flex-1 grid grid-cols-12 relative">
+                    {/* ヘッダー上の赤い基準日ドット（月全体表示中は非表示） */}
+                    {selectedMonth === null && (
+                      <div
+                        className="absolute bottom-0 w-2.5 h-2.5 -ml-[5px] rounded-full bg-[#FF3B30] shadow-xs pointer-events-none z-20"
+                        style={{ left: `${refDatePct}%` }}
+                      />
+                    )}
+                    {MONTHS.map((m) => (
+                      <div key={m} className="border-r border-black/[0.05] last:border-r-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (selectedMonth === m) {
+                              setSelectedMonth(null);
+                            } else {
+                              setSelectedMonth(m);
+                              const nextDate = `${refYear}-${String(m).padStart(2, "0")}-01`;
+                              setRefDate(nextDate);
+                            }
+                          }}
+                          title={`${refYear}年${m}月全体を表示（もう一度クリックで解除）`}
+                          className={`w-full text-center py-1 font-semibold border-b border-black/[0.05] transition cursor-pointer hover:bg-black/[0.04] ${
+                            selectedMonth === m
+                              ? "bg-[#007AFF] text-white"
+                              : m === refMonth
+                              ? "bg-[#007AFF]/10 text-[#007AFF]"
+                              : "text-[#1D1D1F]"
+                          }`}
+                        >
+                          {m}月
+                        </button>
+                        <div className="grid grid-cols-3 text-[9px] text-[#86868B]">
+                          {JUN_LABELS.map((j, idx) => {
+                            const slotIdx = (m - 1) * 3 + idx;
+                            const isNow = slotIdx === activeSlot && selectedMonth === null;
+                            const isMonthSelected = selectedMonth === m;
+                            const junDay = idx === 0 ? 5 : idx === 1 ? 15 : 25;
+                            const junDate = `${refYear}-${String(m).padStart(2, "0")}-${String(junDay).padStart(2, "0")}`;
+                            return (
+                              <button
+                                key={j}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedMonth(null);
+                                  setRefDate(junDate);
+                                }}
+                                title={`${refYear}年${m}月${j}旬（${junDate}）に基準日を移動`}
+                                className={`text-center py-0.5 border-r border-black/[0.04] last:border-r-0 transition cursor-pointer ${
+                                  isNow
+                                    ? "bg-[#007AFF] text-white font-semibold rounded-sm"
+                                    : isMonthSelected
+                                    ? "bg-[#007AFF]/15 text-[#007AFF] font-semibold"
+                                    : "hover:bg-black/[0.05] hover:text-[#1D1D1F]"
+                                }`}
+                              >
+                                {j}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 作物ごとの行 */}
+                {crops.map((crop) => {
+                  const cropEntries = evaluated.filter((x) => x.task.crop === crop);
+                  const isExpanded = Boolean(expandedCrops[crop]);
+                  const lanes = packCropLanes(cropEntries, refYear);
+                  const rowHeight = isExpanded
+                    ? Math.max(1, lanes.length) * LANE_HEIGHT + 20
+                    : 88;
+
+                  // 簡易表示用：その作物の年間作業を細いバー＋開始マーカー（●・縦線）＋下のラベルで表現
+                  const cropSpans = lanes.flat();
+                  const hasOverdue = cropEntries.some((x) => x.meta.isOverdue);
+                  const hasAhead = cropEntries.some((x) => x.meta.isAhead);
+                  const allDone =
+                    cropEntries.length > 0 && cropEntries.every((x) => x.meta.status === "done");
+
+                  const minStartPct =
+                    cropSpans.length > 0
+                      ? Math.min(...cropSpans.map((x) => x.geo.leftPct))
+                      : 0;
+                  const maxEndPct =
+                    cropSpans.length > 0
+                      ? Math.max(...cropSpans.map((x) => x.geo.leftPct + x.geo.widthPct))
+                      : 0;
+
+                  const summaryLineClass = hasOverdue
+                    ? "bg-[#FF3B30]/75"
+                    : hasAhead
+                    ? "bg-[#007AFF]/70"
+                    : allDone
+                    ? "bg-[#34C759]/80"
+                    : "bg-[#8E8E93]/45";
+
+                  const dotColorClass = (meta, task) => {
+                    if (meta.isOverdue) return "bg-[#FF3B30]";
+                    if (meta.isAhead) return "bg-[#007AFF]";
+                    if (meta.status === "done") return "bg-[#34C759]";
+                    if (meta.status === "warning") return "bg-[#FF9500]";
+                    if (task.category === "prep") return "bg-[#34C759]";
+                    if (task.category === "plant") return "bg-[#007AFF]";
+                    if (task.category === "harvest") return "bg-[#30D158]";
+                    return "bg-[#8E8E93]";
+                  };
+
+                  const toggleCrop = () => {
+                    setExpandedCrops((prev) => ({ ...prev, [crop]: !prev[crop] }));
+                  };
+
+                  return (
+                    <div key={crop} className="flex border-b border-black/[0.05] last:border-b-0">
+                      <button
+                        type="button"
+                        onClick={toggleCrop}
+                        title={isExpanded ? "クリックして簡易表示に戻す" : "クリックして詳細を表示"}
+                        className="w-28 lg:w-32 shrink-0 px-3 py-3 font-semibold text-xs lg:text-sm text-[#1D1D1F] sticky left-0 z-10 bg-white hover:bg-[#F5F5F7] border-r border-black/[0.05] flex items-center justify-between gap-1 text-left transition cursor-pointer"
+                      >
+                        <span className="truncate">{crop}</span>
+                        <span className="text-[10px] text-[#86868B] shrink-0">
+                          {isExpanded ? "▾" : "▸"}
+                        </span>
+                      </button>
+
+                      <div className="flex-1 relative" style={{ height: `${rowHeight}px` }}>
+                        {/* 背景の36旬グリッド */}
+                        <div
+                          className="absolute inset-0 grid pointer-events-none"
+                          style={{ gridTemplateColumns: `repeat(${TOTAL_SLOTS}, minmax(0, 1fr))` }}
+                        >
+                          {Array.from({ length: TOTAL_SLOTS }).map((_, idx) => {
+                            const isMonthEnd = (idx + 1) % 3 === 0;
+                            const isNow = idx === activeSlot && selectedMonth === null;
+                            const monthOfSlot = Math.floor(idx / 3) + 1;
+                            const isSelectedMonthCol = selectedMonth === monthOfSlot;
+                            return (
+                              <div
+                                key={idx}
+                                className={`h-full ${
+                                  isMonthEnd ? "border-r border-black/[0.05]" : "border-r border-black/[0.02]"
+                                } ${
+                                  isSelectedMonthCol
+                                    ? "bg-[#007AFF]/[0.07]"
+                                    : isNow
+                                    ? "bg-[#FF3B30]/[0.03]"
+                                    : ""
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+
+                        {/* Apple Calendar風の基準日縦線（月全体表示中は非表示） */}
+                        {selectedMonth === null && (
+                          <div
+                            className="absolute top-0 bottom-0 w-[1.5px] bg-[#FF3B30]/75 pointer-events-none z-10"
+                            style={{ left: `${refDatePct}%` }}
+                          />
+                        )}
+                        {/* 月全体選択時のハイライト枠 */}
+                        {selectedMonth !== null && (
+                          <div
+                            className="absolute top-0 bottom-0 border-x border-[#007AFF]/35 bg-[#007AFF]/[0.04] pointer-events-none z-[5]"
+                            style={{
+                              left: `${((selectedMonth - 1) / 12) * 100}%`,
+                              width: `${100 / 12}%`
+                            }}
+                          />
+                        )}
+
+                        {!isExpanded ? (
+                          <div className="absolute inset-0">
+                            {/* 細い年間期間バー */}
+                            {cropSpans.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={toggleCrop}
+                                title={`${crop}の年間作業（クリックして詳細レーンを展開）`}
+                                className={`absolute top-[22px] h-[3px] rounded-full cursor-pointer transition ${summaryLineClass}`}
+                                style={{
+                                  left: `${minStartPct}%`,
+                                  width: `${Math.max(1.5, maxEndPct - minStartPct)}%`
+                                }}
+                              />
+                            )}
+                            {/* 各作業の開始マーカー（●・縦線）＋バー下の作業内容ラベル（見切れ・重なり防止） */}
+                            {cropSpans.map(({ task, meta, geo }, idx) => {
+                              const isRightHalf = geo.leftPct >= 55;
+                              const labelRow = idx % 3;
+                              const labelTop = 32 + labelRow * 16;
+                              return (
+                                <div key={task.id}>
+                                  {/* ● マーカー（単発ウィンドウは角丸の1回バッジ枠で忠実に表現） */}
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedTaskId(task.id)}
+                                    title={`${task.title}（${task.startDate} 〜 ${task.endDate}）\n${meta.reason}`}
+                                    className={`absolute top-[18.5px] -ml-[5px] w-2.5 h-2.5 border-2 border-white shadow-xs hover:scale-125 transition cursor-pointer z-[6] ${
+                                      task.type === "window" ? "rounded-[3px]" : "rounded-full"
+                                    } ${dotColorClass(meta, task)}`}
+                                    style={{ left: `${geo.leftPct}%` }}
+                                  />
+                                  {/* バー下の作業内容ラベル */}
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedTaskId(task.id)}
+                                    title={`${task.title}（${task.startDate} 〜 ${task.endDate}）\n${meta.reason}`}
+                                    className={`absolute whitespace-nowrap text-[10px] font-medium leading-none px-1 py-0.5 rounded hover:bg-[#007AFF]/10 hover:text-[#007AFF] transition cursor-pointer ${
+                                      meta.isOverdue
+                                        ? "text-[#C41E17]"
+                                        : meta.isAhead
+                                        ? "text-[#0055B3]"
+                                        : "text-[#1D1D1F]"
+                                    }`}
+                                    style={{
+                                      top: `${labelTop}px`,
+                                      ...(isRightHalf
+                                        ? { right: `${Math.max(0, 100 - (geo.leftPct + geo.widthPct))}%` }
+                                        : { left: `${geo.leftPct}%` })
+                                    }}
+                                  >
+                                    {task.title}
+                                    {task.type === "window" && (
+                                      <span className="ml-1 text-[9px] px-1 py-px rounded bg-[#007AFF]/12 text-[#0055B3]">
+                                        1回枠
+                                      </span>
+                                    )}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="absolute inset-0">
+                            {lanes.map((lane, laneIdx) => (
+                              <div
+                                key={laneIdx}
+                                className="relative"
+                                style={{ height: `${LANE_HEIGHT}px` }}
+                              >
+                                {lane.map(({ task, meta, geo }) => (
+                                  <button
+                                    key={task.id}
+                                    type="button"
+                                    onClick={() => setSelectedTaskId(task.id)}
+                                    title={`${task.title}（${task.startDate} 〜 ${task.endDate}）\n${meta.reason}`}
+                                    className={`absolute top-1.5 h-8 rounded-full border px-2.5 flex items-center gap-1.5 text-[11px] font-medium truncate transition cursor-pointer hover:brightness-95 ${barBadgeStyle(
+                                      meta,
+                                      task
+                                    )}`}
+                                    style={{
+                                      left: `${geo.leftPct}%`,
+                                      width: `${Math.max(3, geo.widthPct)}%`
+                                    }}
+                                  >
+                                    <span
+                                      className={`w-2 h-2 shrink-0 ${
+                                        task.type === "window" ? "rounded-[2px]" : "rounded-full"
+                                      } ${barDotColor(meta)}`}
+                                    />
+                                    <span className="truncate">{task.title}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        ) : (
+          <section className="max-w-4xl mx-auto space-y-5">
+            {/* Apple Reminders / Settings 風 Grouped Header */}
+            <div className="bg-white/90 backdrop-blur-xl border border-black/[0.06] rounded-3xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold tracking-tight text-[#1D1D1F]">
+                    タスク
+                  </h2>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#F2F2F7] text-[#6E6E73]">
+                    {tasks.length}件
+                  </span>
+                </div>
+                <p className="text-xs text-[#6E6E73]">
+                  {isEditMode
+                    ? "項目の追加・編集・削除が可能です。右上の「完了」で閲覧に戻ります。"
+                    : "並び順を切り替えて確認できます。変更は右上の「編集」から行えます。"}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="flex bg-[#E8E8ED]/80 p-0.5 rounded-full text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setTaskSortMode("crop")}
+                    className={`px-3 py-1 rounded-full font-medium transition ${
+                      taskSortMode === "crop"
+                        ? "bg-white text-[#1D1D1F] shadow-2xs"
+                        : "text-[#6E6E73] hover:text-[#1D1D1F]"
+                    }`}
+                  >
+                    作物ごと
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaskSortMode("updated")}
+                    className={`px-3 py-1 rounded-full font-medium transition ${
+                      taskSortMode === "updated"
+                        ? "bg-white text-[#1D1D1F] shadow-2xs"
+                        : "text-[#6E6E73] hover:text-[#1D1D1F]"
+                    }`}
+                  >
+                    更新日順
+                  </button>
+                </div>
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showTaskForm && !editingTaskId) {
+                        setShowTaskForm(false);
+                      } else {
+                        setEditingTaskId(null);
+                        setForm({
+                          crop: "",
+                          title: "",
+                          category: "care",
+                          type: "milestone",
+                          startDate: `${refYear}-05-01`,
+                          endDate: `${refYear}-05-31`,
+                          maxIntervalDays: 10,
+                          checksText: "資材準備\n実施\n片付け"
+                        });
+                        setShowTaskForm(true);
+                      }
+                    }}
+                    className="px-3.5 py-1.5 bg-[#007AFF] text-white rounded-full text-xs font-medium hover:bg-[#0066D6] shadow-2xs transition"
+                  >
+                    {showTaskForm && !editingTaskId ? "閉じる" : "新規タスク"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Apple Sheet / Grouped Inset Form */}
+            {isEditMode && showTaskForm && (
+              <form
+                onSubmit={handleSaveTask}
+                className="bg-white border border-black/[0.06] rounded-3xl overflow-hidden shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
+              >
+                <div className="px-5 py-3.5 border-b border-black/[0.06] flex items-center justify-between bg-[#FAFAFC]">
+                  <span className="text-sm font-semibold text-[#1D1D1F]">
+                    {editingTaskId ? "タスクを編集" : "新規タスク"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="text-xs font-medium text-[#007AFF] hover:opacity-80"
+                  >
+                    キャンセル
+                  </button>
+                </div>
+
+                <div className="divide-y divide-black/[0.06]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06]">
+                    <label className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                      <span className="text-[#6E6E73] shrink-0">カテゴリ</span>
+                      <select
+                        value={form.category}
+                        onChange={(e) => setForm({ ...form, category: e.target.value })}
+                        className="bg-transparent text-[#1D1D1F] font-medium focus:outline-none"
+                      >
+                        {Object.entries(CATEGORY_STYLES).map(([key, cfg]) => (
+                          <option key={key} value={key}>
+                            {cfg.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                      <span className="text-[#6E6E73] shrink-0">管理方式</span>
+                      <select
+                        value={form.type}
+                        onChange={(e) => setForm({ ...form, type: e.target.value })}
+                        className="bg-transparent text-[#1D1D1F] font-medium focus:outline-none"
+                      >
+                        <option value="milestone">工程（チェック率）</option>
+                        <option value="window">単発ウィンドウ（期間内1回）</option>
+                        <option value="cycle">継続管理（何日おき）</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06]">
+                    <label className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                      <span className="text-[#6E6E73] shrink-0">開始日</span>
+                      <input
+                        type="date"
+                        required
+                        value={form.startDate}
+                        onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                        className="bg-transparent text-[#1D1D1F] tabular-nums focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                      <span className="text-[#6E6E73] shrink-0">終了日</span>
+                      <input
+                        type="date"
+                        required
+                        value={form.endDate}
+                        onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                        className="bg-transparent text-[#1D1D1F] tabular-nums focus:outline-none"
+                      />
+                    </label>
+                  </div>
+
+                  {form.type === "cycle" && (
+                    <label className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                      <span className="text-[#6E6E73]">実施間隔（何日おきに1回）</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          max={90}
+                          value={form.maxIntervalDays}
+                          onChange={(e) => setForm({ ...form, maxIntervalDays: e.target.value })}
+                          className="w-20 text-right border border-black/10 rounded-lg px-2 py-1 text-sm tabular-nums"
+                        />
+                        <span className="text-xs text-[#6E6E73]">日おき</span>
+                      </div>
+                    </label>
+                  )}
+
+                  {form.type === "milestone" && (
+                    <label className="block px-5 py-3 text-sm space-y-1.5">
+                      <span className="text-[#6E6E73] block">チェック項目（1行に1項目）</span>
+                      <textarea
+                        rows={3}
+                        value={form.checksText}
+                        onChange={(e) => setForm({ ...form, checksText: e.target.value })}
+                        className="w-full border border-black/10 rounded-xl px-3 py-2 text-sm bg-[#FAFAFC] focus:outline-none"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="px-5 py-3.5 bg-[#FAFAFC] border-t border-black/[0.06] flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="px-4 py-1.5 rounded-full text-xs font-medium text-[#6E6E73] bg-[#F2F2F7] hover:bg-[#E5E5EA] transition"
+                  >
+                    キャンセル
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 rounded-full text-xs font-medium text-white bg-[#007AFF] hover:bg-[#0066D6] transition"
+                  >
+                    {editingTaskId ? "更新を保存" : "追加する"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Apple Reminders / Settings 風 タスク一覧（作物ごと / 更新日順） */}
+            {taskSortMode === "crop" ? (
+              <div className="space-y-5">
+                {crops.map((crop) => {
+                  const cropEntries = evaluated.filter((x) => x.task.crop === crop);
+                  return (
+                    <div key={crop} className="space-y-1.5">
+                      <div className="px-3 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-[#6E6E73] tracking-tight">
+                          {crop}
+                        </span>
+                        <span className="text-[11px] text-[#86868B] tabular-nums">
+                          {cropEntries.length}件
+                        </span>
+                      </div>
+
+                      <div className="bg-white border border-black/[0.06] rounded-2xl overflow-hidden divide-y divide-black/[0.06] shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
+                        {cropEntries.map(({ task, meta }) => {
+                          const dotClass = barDotColor(meta);
+                          const typeLabel =
+                            task.type === "milestone"
+                              ? `${meta.progress}%`
+                              : task.type === "window"
+                              ? meta.isCompleted
+                                ? "1回済"
+                                : "期間内1回"
+                              : `${task.maxIntervalDays || 7}日おき`;
+
+                          return (
+                            <div
+                              key={task.id}
+                              className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F5F5F7]/70 transition"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTaskId(task.id)}
+                                className="flex items-start gap-3 text-left flex-1 min-w-0 cursor-pointer"
+                              >
+                                <span
+                                  className={`mt-1.5 w-2.5 h-2.5 shrink-0 ${
+                                    task.type === "window" ? "rounded-[3px]" : "rounded-full"
+                                  } ${dotClass}`}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-sm font-medium text-[#1D1D1F] truncate">
+                                      {task.title}
+                                    </span>
+                                    {meta.isOverdue && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FF3B30]/12 text-[#C41E17]">
+                                        やり残し
+                                      </span>
+                                    )}
+                                    {meta.isAhead && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#007AFF]/12 text-[#0055B3]">
+                                        先取り
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-[#86868B] mt-0.5 tabular-nums truncate">
+                                    {task.startDate} 〜 {task.endDate} ・ {meta.reason}
+                                  </div>
+                                </div>
+                              </button>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="hidden sm:inline-block text-xs font-medium text-[#6E6E73] tabular-nums bg-[#F2F2F7] px-2.5 py-1 rounded-full">
+                                  {typeLabel}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedTaskId(task.id)}
+                                  className="px-3 py-1 text-xs font-medium text-[#007AFF] bg-[#007AFF]/10 hover:bg-[#007AFF]/15 rounded-full transition"
+                                >
+                                  記録
+                                </button>
+                                {isEditMode && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => startEdit(task)}
+                                      className="px-2.5 py-1 text-xs font-medium text-[#1D1D1F] bg-[#F2F2F7] hover:bg-[#E5E5EA] rounded-full transition"
+                                    >
+                                      編集
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => deleteTask(task.id)}
+                                      className="px-2.5 py-1 text-xs font-medium text-[#FF3B30] bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 rounded-full transition"
+                                    >
+                                      削除
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="px-3 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#6E6E73] tracking-tight">
+                    更新日順（最新記録・開始日順）
+                  </span>
+                  <span className="text-[11px] text-[#86868B] tabular-nums">
+                    {evaluated.length}件
+                  </span>
+                </div>
+
+                <div className="bg-white border border-black/[0.06] rounded-2xl overflow-hidden divide-y divide-black/[0.06] shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
+                  {[...evaluated]
+                    .sort((a, b) => {
+                      const aKey = getLatestLogDate(a.task) || a.task.startDate;
+                      const bKey = getLatestLogDate(b.task) || b.task.startDate;
+                      return bKey.localeCompare(aKey);
+                    })
+                    .map(({ task, meta }) => {
+                      const dotClass = barDotColor(meta);
+                      const latestDate = getLatestLogDate(task);
+                      const typeLabel =
+                        task.type === "milestone"
+                          ? `${meta.progress}%`
+                          : task.type === "window"
+                          ? meta.isCompleted
+                            ? "1回済"
+                            : "期間内1回"
+                          : `${task.maxIntervalDays || 7}日おき`;
+
+                      return (
+                        <div
+                          key={task.id}
+                          className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F5F5F7]/70 transition"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTaskId(task.id)}
+                            className="flex items-start gap-3 text-left flex-1 min-w-0 cursor-pointer"
+                          >
+                            <span
+                              className={`mt-1.5 w-2.5 h-2.5 shrink-0 ${
+                                task.type === "window" ? "rounded-[3px]" : "rounded-full"
+                              } ${dotClass}`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F2F2F7] text-[#1D1D1F]">
+                                  {task.crop}
+                                </span>
+                                <span className="text-sm font-medium text-[#1D1D1F] truncate">
+                                  {task.title}
+                                </span>
+                                {meta.isOverdue && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FF3B30]/12 text-[#C41E17]">
+                                    やり残し
+                                  </span>
+                                )}
+                                {meta.isAhead && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#007AFF]/12 text-[#0055B3]">
+                                    先取り
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-[#86868B] mt-0.5 tabular-nums truncate">
+                                {latestDate ? `最終記録: ${latestDate}` : `開始: ${task.startDate}`} ・ {meta.reason}
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="hidden sm:inline-block text-xs font-medium text-[#6E6E73] tabular-nums bg-[#F2F2F7] px-2.5 py-1 rounded-full">
+                              {typeLabel}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTaskId(task.id)}
+                              className="px-3 py-1 text-xs font-medium text-[#007AFF] bg-[#007AFF]/10 hover:bg-[#007AFF]/15 rounded-full transition"
+                            >
+                              記録
+                            </button>
+                            {isEditMode && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(task)}
+                                  className="px-2.5 py-1 text-xs font-medium text-[#1D1D1F] bg-[#F2F2F7] hover:bg-[#E5E5EA] rounded-full transition"
+                                >
+                                  編集
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteTask(task.id)}
+                                  className="px-2.5 py-1 text-xs font-medium text-[#FF3B30] bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 rounded-full transition"
+                                >
+                                  削除
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      {/* 詳細カード（iOSシート風モーダル） */}
+      {selectedEntry && (
+        <div
+          className="fixed inset-0 bg-black/30 backdrop-blur-sm z-30 flex items-center justify-center p-4"
+          onClick={() => setSelectedTaskId(null)}
+        >
+          <div
+            className="bg-white/95 backdrop-blur-xl border border-white/60 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xs text-slate-500">
+                  {selectedEntry.task.crop} ・ {selectedEntry.task.startDate} 〜{" "}
+                  {selectedEntry.task.endDate}
+                </div>
+                <h2 className="text-lg font-semibold mt-0.5">{selectedEntry.task.title}</h2>
+                <div className="text-xs font-medium text-slate-700 mt-1">
+                  状態: {selectedEntry.meta.reason}
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedTaskId(null)}
+                className="text-slate-400 hover:text-slate-700 text-sm px-2 py-1"
+              >
+                閉じる
+              </button>
+            </div>
+
+            {selectedEntry.task.type === "milestone" ? (
+              <div className="space-y-2.5">
+                <div className="text-xs font-semibold text-slate-600">
+                  チェック項目（達成率 {selectedEntry.meta.progress}%）
+                </div>
+                {selectedEntry.task.checks.map((c) => (
+                  <label
+                    key={c.id}
+                    className="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={c.done}
+                      onChange={() => toggleCheck(selectedEntry.task.id, c.id)}
+                      className="w-4 h-4 accent-slate-900"
+                    />
+                    <span className={`text-sm ${c.done ? "line-through text-slate-400" : ""}`}>
+                      {c.label}
+                    </span>
+                  </label>
+                ))}
+                <div className="flex gap-2 pt-1">
+                  <input
+                    value={newCheckLabel}
+                    onChange={(e) => setNewCheckLabel(e.target.value)}
+                    placeholder="チェック項目を追加"
+                    className="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm"
+                  />
+                  <button
+                    onClick={() => addCheckItem(selectedEntry.task.id)}
+                    className="px-3 py-1.5 bg-slate-900 text-white rounded-lg text-sm"
+                  >
+                    追加
+                  </button>
+                </div>
+              </div>
+            ) : selectedEntry.task.type === "window" ? (
+              <div className="space-y-3">
+                <div className="text-xs text-slate-600">
+                  期間（{selectedEntry.task.startDate} 〜 {selectedEntry.task.endDate}）のうち、どこかで1回実施すれば完了（100%）になります。
+                </div>
+                <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={selectedEntry.meta.isCompleted}
+                    onChange={() => toggleWindowCompleted(selectedEntry.task.id)}
+                    className="w-4 h-4 accent-[#007AFF]"
+                  />
+                  <div>
+                    <div className="text-sm font-medium text-[#1D1D1F]">
+                      期間内で1回実施した（完了）
+                    </div>
+                    <div className="text-xs text-[#6E6E73]">
+                      チェックを入れると進捗率に100%反映されます
+                    </div>
+                  </div>
+                </label>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="text-xs text-slate-600">
+                  「不要（今回は作業なし）」も対応済として進捗率100%に反映され、遅れ扱いになりません。旬ボタンはクリックで
+                  <strong> 実施済 → 不要 → 未記録 </strong>
+                  と切り替わります。
+                </div>
+                {(() => {
+                  const buckets = getJunBucketsForTask(selectedEntry.task, refDate);
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold text-slate-600">
+                        期間内の旬（上・中・下）別ステータス（対応率 {selectedEntry.meta.progress}%）
+                      </div>
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 max-h-40 overflow-y-auto p-1 bg-slate-50 border border-slate-200 rounded-lg">
+                        {buckets.map((b) => (
+                          <button
+                            key={b.key}
+                            type="button"
+                            onClick={() => cycleJunBucketStatus(selectedEntry.task.id, b)}
+                            title={`${b.label}: クリックで 実施済 → 不要 → 未記録 を切替`}
+                            className={`px-2 py-1.5 rounded border text-[11px] font-medium transition text-left ${
+                              b.status === "done"
+                                ? "bg-emerald-50 border-emerald-400 text-emerald-900"
+                                : b.status === "skip"
+                                ? "bg-slate-200 border-slate-400 text-slate-800"
+                                : b.status === "missed"
+                                ? "bg-red-50 border-red-300 text-red-800 hover:bg-red-100"
+                                : b.status === "current"
+                                ? "bg-amber-50 border-amber-400 text-amber-900 hover:bg-amber-100"
+                                : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+                            }`}
+                          >
+                            <div>{b.label}</div>
+                            <div className="text-[10px] opacity-80">
+                              {b.status === "done"
+                                ? "実施済"
+                                : b.status === "skip"
+                                ? "不要"
+                                : b.status === "missed"
+                                ? "未記録"
+                                : b.status === "current"
+                                ? "当旬"
+                                : "予定"}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+                <input
+                  value={logMemo}
+                  onChange={(e) => setLogMemo(e.target.value)}
+                  placeholder="メモ（例: 側枝整理、雨天・生育状況により不要）"
+                  className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => recordCycleLog(selectedEntry.task.id, "done")}
+                    className="bg-slate-900 text-white rounded-lg py-2.5 text-sm font-medium hover:bg-slate-800"
+                  >
+                    基準日で実施を記録
+                  </button>
+                  <button
+                    onClick={() => recordCycleLog(selectedEntry.task.id, "skip")}
+                    className="border border-slate-300 bg-slate-50 text-slate-800 rounded-lg py-2.5 text-sm font-medium hover:bg-slate-100"
+                  >
+                    不要（作業なし）
+                  </button>
+                </div>
+                <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 text-xs">
+                  {selectedEntry.task.logs.length === 0 ? (
+                    <div className="p-2.5 text-slate-400">記録はまだありません</div>
+                  ) : (
+                    [...selectedEntry.task.logs].reverse().map((l, idx) => (
+                      <div key={idx} className="p-2 flex items-center justify-between">
+                        <span className="tabular-nums text-slate-600">{l.date}</span>
+                        <span className="font-medium">
+                          {l.kind === "done" ? "実施" : "不要"}: {l.memo}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              {isEditMode && (
+                <button
+                  onClick={() => {
+                    const t = selectedEntry.task;
+                    setSelectedTaskId(null);
+                    startEdit(t);
+                  }}
+                  className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:bg-slate-50"
+                >
+                  タスク設定で編集
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 次年度コピー確認モーダル */}
+      {confirmCopyOpen && (
+        <div
+          className="fixed inset-0 bg-black/30 backdrop-blur-sm z-30 flex items-center justify-center p-4"
+          onClick={() => setConfirmCopyOpen(false)}
+        >
+          <div
+            className="bg-white/95 backdrop-blur-xl border border-white/60 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-semibold">次年度へ作付けをコピー (+1年)</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              全タスクの開始日・終了日を <strong>+1年</strong> し、チェック状態と実施/見送りログをリセットします。必要に応じて先に「CSV出力」でバックアップしてください。
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setConfirmCopyOpen(false)}
+                className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                キャンセル
+              </button>
+              <button
+                onClick={executeCopyToNextYear}
+                className="px-3 py-1.5 text-xs bg-slate-900 text-white rounded-lg hover:bg-slate-800"
+              >
+                コピーを実行
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
