@@ -1,4 +1,4 @@
-<selection-tag><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
@@ -59,10 +59,10 @@
   <script type="text/babel">
     const { useState, useMemo, useEffect, useRef } = React;
 
-    // ストレージキー（AgriPlan.jsx と互換）
+    // ストレージキー
     const STORAGE_KEY = "agriplan_tasks_v1";
 
-    // Lucideアイコンラッパー（外部DOM書き換えによる描画崩れを防ぐ）
+    // Lucideアイコンラッパー
     const Icon = ({ name, className = "w-4 h-4" }) => {
       const containerRef = useRef(null);
       useEffect(() => {
@@ -78,6 +78,7 @@
 
     /**
      * 進捗トーン判定（赤 → 橙 → 黄 → 緑 → 青）
+     * 期間中は残り5%を翌日以降の分とみなすため、95%以上を予定通り（緑）とする
      */
     const getProgressTone = (pct, isPreemptive = false) => {
       if (isPreemptive) {
@@ -412,7 +413,6 @@
       const [focusView, setFocusView] = useState("none"); // "none" | "recent7" | "overdue" | "preemptive"
       const [isEditMode, setIsEditMode] = useState(false);
       const [expandedCrops, setExpandedCrops] = useState({});
-      const [showContinuousBar, setShowContinuousBar] = useState(true);
       const [expandedTaskId, setExpandedTaskId] = useState(null);
       const [taskSort, setTaskSort] = useState("crop"); // "crop" | "updated"
       const [notice, setNotice] = useState(null);
@@ -450,7 +450,6 @@
         [selectedMonth, referenceDate]
       );
 
-      // 月選択時はその月末日を評価基準日とし、月全体を対象とする
       const evalDate = useMemo(() => {
         if (selectedMonth !== null) {
           const lastDay = new Date(refYear, selectedMonth, 0).getDate();
@@ -600,6 +599,11 @@
         setExpandedCrops((prev) => ({ ...prev, [crop]: !prev[crop] }));
       };
 
+      // 年間計画内でタスク詳細を開閉（タブ移動しない）
+      const togglePlanTaskDetail = (taskId) => {
+        setExpandedTaskId((prev) => (prev === taskId ? null : taskId));
+      };
+
       const toggleCheck = (taskId, checkId) => {
         setTasks((prev) =>
           prev.map((t) => {
@@ -638,6 +642,7 @@
 
       const deleteTask = (taskId) => {
         setTasks((prev) => prev.filter((t) => t.id !== taskId));
+        if (expandedTaskId === taskId) setExpandedTaskId(null);
         showNotice("タスクを削除しました");
       };
 
@@ -784,12 +789,113 @@
         setSelectedMonth(null);
         setFocusView("none");
         setIsEditMode(false);
+        setExpandedTaskId(null);
         showNotice("初期データに戻しました");
       };
 
       const sortedByUpdated = useMemo(() => {
         return [...evaluated].sort((a, b) => (b.task.updatedAt || "").localeCompare(a.task.updatedAt || ""));
       }, [evaluated]);
+
+      // 年間計画の作業行のすぐ下に表示するインライン詳細パネル
+      const renderInlineTaskDetail = (task, meta) => (
+        <div className="bg-[#F9F9FB] border-t border-black/[0.06] px-3 py-2.5 text-xs space-y-2 sticky left-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: meta.statusColor }}
+              />
+              <span className="font-semibold text-[#1D1D1F]">{task.title}</span>
+              <span className="text-[11px] text-[#6E6E73] tabular-nums">
+                {task.startDate} 〜 {task.endDate}
+              </span>
+              <span
+                className="text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums"
+                style={{ backgroundColor: `${meta.statusColor}1F`, color: meta.statusColor }}
+              >
+                {meta.progress}% ・ {meta.statusLabel}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => openEditForm(task)}
+                className="px-2.5 py-1 rounded-full bg-[#007AFF]/12 text-[#007AFF] font-semibold hover:bg-[#007AFF]/20"
+              >
+                編集
+              </button>
+              {isEditMode && (
+                <button
+                  onClick={() => deleteTask(task.id)}
+                  className="px-2.5 py-1 rounded-full bg-[#FF3B30]/12 text-[#FF3B30] font-semibold hover:bg-[#FF3B30]/20"
+                >
+                  削除
+                </button>
+              )}
+              <button
+                onClick={() => setExpandedTaskId(null)}
+                className="px-2.5 py-1 rounded-full bg-[#E5E5EA] text-[#1D1D1F] font-medium"
+              >
+                閉じる
+              </button>
+            </div>
+          </div>
+
+          {task.mode === "milestone" && task.checks?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {task.checks.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => toggleCheck(task.id, c.id)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+                    c.done
+                      ? "bg-[#34C759]/12 border-[#34C759]/30 text-[#1D7A34]"
+                      : "bg-white border-black/10 text-[#1D1D1F] hover:bg-[#F2F2F7]"
+                  }`}
+                >
+                  <Icon name="check-circle-2" className="w-3 h-3" />
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {task.mode === "window" && (
+            <button
+              onClick={() => toggleWindowDone(task.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                task.windowDone
+                  ? "bg-[#34C759]/15 border-[#34C759]/30 text-[#1D7A34]"
+                  : "bg-white border-black/10 text-[#1D1D1F] hover:bg-[#F2F2F7]"
+              }`}
+            >
+              <Icon name="check" className="w-3.5 h-3.5" />
+              {task.windowDone ? "実施済み" : "1回実施を記録"}
+            </button>
+          )}
+
+          {task.mode === "cycle" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => addCycleLog(task.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                  (task.logs || []).includes(referenceDate)
+                    ? "bg-[#34C759]/15 text-[#1D7A34]"
+                    : "bg-[#007AFF]/12 text-[#007AFF] hover:bg-[#007AFF]/20"
+                }`}
+              >
+                <Icon name="clock" className="w-3.5 h-3.5" />
+                {(task.logs || []).includes(referenceDate)
+                  ? `${referenceDate.slice(5)} 実施済み`
+                  : `${referenceDate.slice(5)} に実施を記録`}
+              </button>
+              <span className="text-[11px] text-[#6E6E73]">
+                {task.intervalDays}日おき / 記録 {(task.logs || []).length}回
+              </span>
+            </div>
+          )}
+        </div>
+      );
 
       return (
         <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] flex flex-col">
@@ -1108,10 +1214,12 @@
                       const maxEndPct = items.length
                         ? Math.max(...items.map(({ task }) => getDayOfYearRatio(task.endDate, refYear) * 100))
                         : 0;
+                      const activeItemInCrop = items.find(({ task }) => task.id === expandedTaskId);
+
                       return (
                         <div key={crop} className="border-b border-black/[0.05] last:border-b-0">
                           <div className="flex items-stretch">
-                            {/* 作物名列 */}
+                            {/* 作物名列（矢印なし・スマホでコンパクト） */}
                             <button
                               onClick={() => toggleCropExpand(crop)}
                               className="w-16 sm:w-32 shrink-0 px-1.5 sm:px-3 py-3 text-left flex items-center border-r border-black/[0.06] bg-white hover:bg-[#F5F5F7] transition-colors sticky left-0 z-20"
@@ -1145,7 +1253,7 @@
                                 />
                               )}
 
-                              {/* 簡易表示 */}
+                              {/* 簡易表示（作業クリックでその下に詳細展開） */}
                               {!isExpanded ? (
                                 <div className="relative h-20">
                                   {items.length > 0 && (
@@ -1164,11 +1272,14 @@
                                     const widthPct = Math.max(1.2, rightPct - leftPct);
                                     const tier = idx % 3;
                                     const labelTop = 30 + tier * 15;
+                                    const isSelectedTask = expandedTaskId === task.id;
                                     return (
                                       <div key={task.id}>
                                         <button
-                                          onClick={() => openEditForm(task)}
-                                          className="absolute h-1.5 rounded-full opacity-90 hover:opacity-100 transition-opacity"
+                                          onClick={() => togglePlanTaskDetail(task.id)}
+                                          className={`absolute h-1.5 rounded-full transition-opacity ${
+                                            isSelectedTask ? "ring-2 ring-[#007AFF]/50 opacity-100" : "opacity-90 hover:opacity-100"
+                                          }`}
                                           style={{
                                             left: `${leftPct}%`,
                                             width: `${widthPct}%`,
@@ -1178,8 +1289,10 @@
                                           title={`${task.title} (${task.startDate.slice(5)}〜${task.endDate.slice(5)} / ${meta.progress}%)`}
                                         />
                                         <button
-                                          onClick={() => openEditForm(task)}
-                                          className="absolute w-2.5 h-2.5 rounded-full border-[1.5px] border-white shadow-sm z-10 -translate-x-1/2"
+                                          onClick={() => togglePlanTaskDetail(task.id)}
+                                          className={`absolute w-2.5 h-2.5 rounded-full border-[1.5px] border-white shadow-sm z-10 -translate-x-1/2 ${
+                                            isSelectedTask ? "scale-125 ring-2 ring-[#007AFF]/40" : ""
+                                          }`}
                                           style={{
                                             left: `${leftPct}%`,
                                             top: "13px",
@@ -1188,8 +1301,10 @@
                                           title={`${task.title} (${meta.progress}%)`}
                                         />
                                         <button
-                                          onClick={() => openEditForm(task)}
-                                          className="absolute text-[10px] leading-none font-medium text-[#1D1D1F] whitespace-nowrap hover:text-[#007AFF] -translate-x-1/2"
+                                          onClick={() => togglePlanTaskDetail(task.id)}
+                                          className={`absolute text-[10px] leading-none font-medium whitespace-nowrap -translate-x-1/2 ${
+                                            isSelectedTask ? "text-[#007AFF] font-semibold" : "text-[#1D1D1F] hover:text-[#007AFF]"
+                                          }`}
                                           style={{
                                             left: `${Math.min(92, Math.max(6, leftPct))}%`,
                                             top: `${labelTop}px`
@@ -1203,7 +1318,7 @@
                                   })}
                                 </div>
                               ) : (
-                                /* 詳細展開レーン */
+                                /* 詳細展開レーン（作業クリックでその下に詳細展開） */
                                 <div className="py-2 space-y-1.5">
                                   {items.map(({ task, meta }) => {
                                     const leftPct = getDayOfYearRatio(task.startDate, refYear) * 100;
@@ -1211,120 +1326,50 @@
                                     const widthPct = Math.max(2, rightPct - leftPct);
                                     const showInside = widthPct >= 14;
                                     const alignLeftOfBar = !showInside && leftPct > 72;
-                                    const isTaskExpanded = expandedTaskId === task.id;
+                                    const isSelectedTask = expandedTaskId === task.id;
                                     return (
-                                      <div key={task.id} className="space-y-1">
-                                        <div className="relative h-7 flex items-center">
-                                          <button
-                                            onClick={() => setExpandedTaskId((prev) => (prev === task.id ? null : task.id))}
-                                            className={`absolute top-0.5 h-6 rounded-full border px-2 flex items-center gap-1.5 text-[11px] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform hover:scale-[1.01] ${meta.statusTint}`}
-                                            style={{
-                                              left: `${leftPct}%`,
-                                              width: `${widthPct}%`,
-                                              minWidth: "24px"
-                                            }}
-                                            title={`${task.title} (${task.startDate.slice(5)}〜${task.endDate.slice(5)} / ${meta.progress}%)`}
-                                          >
-                                            <span
-                                              className="w-2 h-2 rounded-full shrink-0"
-                                              style={{ backgroundColor: meta.statusColor }}
-                                            />
-                                            {showInside && (
-                                              <span className="whitespace-nowrap truncate">{task.title}</span>
-                                            )}
-                                            {widthPct >= 20 && (
-                                              <span className="text-[10px] opacity-75 ml-auto shrink-0">
-                                                {meta.progress}%
-                                              </span>
-                                            )}
-                                          </button>
-
-                                          {!showInside && (
-                                            <button
-                                              onClick={() => setExpandedTaskId((prev) => (prev === task.id ? null : task.id))}
-                                              className={`absolute top-1 text-[11px] font-semibold text-[#1D1D1F] hover:text-[#007AFF] whitespace-nowrap z-10 px-1 rounded bg-white/85 ${
-                                                alignLeftOfBar ? "-translate-x-full pr-1.5" : ""
-                                              }`}
-                                              style={{
-                                                left: alignLeftOfBar
-                                                  ? `calc(${leftPct}% - 4px)`
-                                                  : `calc(${leftPct + widthPct}% + 6px)`
-                                              }}
-                                              title={`${task.title} (${meta.progress}%)`}
-                                            >
-                                              {task.title}
-                                            </button>
+                                      <div key={task.id} className="relative h-7 flex items-center">
+                                        <button
+                                          onClick={() => togglePlanTaskDetail(task.id)}
+                                          className={`absolute top-0.5 h-6 rounded-full border px-2 flex items-center gap-1.5 text-[11px] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform hover:scale-[1.01] ${
+                                            meta.statusTint
+                                          } ${isSelectedTask ? "ring-2 ring-[#007AFF]/40" : ""}`}
+                                          style={{
+                                            left: `${leftPct}%`,
+                                            width: `${widthPct}%`,
+                                            minWidth: "24px"
+                                          }}
+                                          title={`${task.title} (${task.startDate.slice(5)}〜${task.endDate.slice(5)} / ${meta.progress}%)`}
+                                        >
+                                          <span
+                                            className="w-2 h-2 rounded-full shrink-0"
+                                            style={{ backgroundColor: meta.statusColor }}
+                                          />
+                                          {showInside && (
+                                            <span className="whitespace-nowrap truncate">{task.title}</span>
                                           )}
-                                        </div>
+                                          {widthPct >= 20 && (
+                                            <span className="text-[10px] opacity-75 ml-auto shrink-0">
+                                              {meta.progress}%
+                                            </span>
+                                          )}
+                                        </button>
 
-                                        {isTaskExpanded && (
-                                          <div className="mx-2 p-2.5 rounded-xl bg-[#F9F9FB] border border-black/[0.08] text-xs space-y-2">
-                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                              <div className="font-semibold text-[#1D1D1F]">
-                                                {task.title}
-                                                <span className="ml-2 text-[11px] font-normal text-[#6E6E73] tabular-nums">
-                                                  {task.startDate} 〜 {task.endDate}（{meta.progress}% / {meta.statusLabel}）
-                                                </span>
-                                              </div>
-                                              <div className="flex items-center gap-1.5">
-                                                <button
-                                                  onClick={() => openEditForm(task)}
-                                                  className="px-2.5 py-1 rounded-full bg-[#007AFF]/12 text-[#007AFF] font-semibold hover:bg-[#007AFF]/20"
-                                                >
-                                                  編集画面へ
-                                                </button>
-                                                <button
-                                                  onClick={() => setExpandedTaskId(null)}
-                                                  className="px-2 py-1 rounded-full bg-[#E5E5EA] text-[#1D1D1F] font-medium"
-                                                >
-                                                  閉じる
-                                                </button>
-                                              </div>
-                                            </div>
-                                            {task.mode === "milestone" && task.checks?.length > 0 && (
-                                              <div className="flex flex-wrap gap-1.5">
-                                                {task.checks.map((c) => (
-                                                  <button
-                                                    key={c.id}
-                                                    onClick={() => toggleCheck(task.id, c.id)}
-                                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border ${
-                                                      c.done
-                                                        ? "bg-[#34C759]/12 border-[#34C759]/30 text-[#1D7A34]"
-                                                        : "bg-white border-black/10 text-[#1D1D1F]"
-                                                    }`}
-                                                  >
-                                                    <Icon name="check-circle-2" className="w-3 h-3" />
-                                                    {c.label}
-                                                  </button>
-                                                ))}
-                                              </div>
-                                            )}
-                                            {task.mode === "window" && (
-                                              <button
-                                                onClick={() => toggleWindowDone(task.id)}
-                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white border border-black/10"
-                                              >
-                                                <Icon name="check" className="w-3 h-3" />
-                                                {task.windowDone ? "実施済み" : "1回実施を記録"}
-                                              </button>
-                                            )}
-                                            {task.mode === "cycle" && (
-                                              <div className="flex flex-wrap items-center gap-2">
-                                                <button
-                                                  onClick={() => addCycleLog(task.id)}
-                                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#007AFF]/12 text-[#007AFF]"
-                                                >
-                                                  <Icon name="clock" className="w-3 h-3" />
-                                                  {(task.logs || []).includes(referenceDate)
-                                                    ? `${referenceDate.slice(5)} 実施済み`
-                                                    : `${referenceDate.slice(5)} に実施を記録`}
-                                                </button>
-                                                <span className="text-[11px] text-[#6E6E73]">
-                                                  {task.intervalDays}日おき / 記録 {(task.logs || []).length}回
-                                                </span>
-                                              </div>
-                                            )}
-                                          </div>
+                                        {!showInside && (
+                                          <button
+                                            onClick={() => togglePlanTaskDetail(task.id)}
+                                            className={`absolute top-1 text-[11px] font-semibold whitespace-nowrap z-10 px-1 rounded bg-white/85 ${
+                                              isSelectedTask ? "text-[#007AFF]" : "text-[#1D1D1F] hover:text-[#007AFF]"
+                                            } ${alignLeftOfBar ? "-translate-x-full pr-1.5" : ""}`}
+                                            style={{
+                                              left: alignLeftOfBar
+                                                ? `calc(${leftPct}% - 4px)`
+                                                : `calc(${leftPct + widthPct}% + 6px)`
+                                            }}
+                                            title={`${task.title} (${meta.progress}%)`}
+                                          >
+                                            {task.title}
+                                          </button>
                                         )}
                                       </div>
                                     );
@@ -1333,6 +1378,9 @@
                               )}
                             </div>
                           </div>
+
+                          {/* クリックされた作業の詳細を、該当する作物行のすぐ下に表示 */}
+                          {activeItemInCrop && renderInlineTaskDetail(activeItemInCrop.task, activeItemInCrop.meta)}
                         </div>
                       );
                     })}
@@ -1668,4 +1716,4 @@
     root.render(<App />);
   </script>
 </body>
-</html></selection-tag>
+</html>
