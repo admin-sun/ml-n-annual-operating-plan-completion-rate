@@ -62,6 +62,9 @@
     // ストレージキー
     const STORAGE_KEY = "agriplan_tasks_v1";
 
+    // コアカラー（進捗率の 赤・橙・黄・緑・青 と分離）
+    const CORE_COLOR = "#1D1D1F";
+
     // Lucideアイコンラッパー
     const Icon = ({ name, className = "w-4 h-4" }) => {
       const containerRef = useRef(null);
@@ -599,7 +602,6 @@
         setExpandedCrops((prev) => ({ ...prev, [crop]: !prev[crop] }));
       };
 
-      // 年間計画内でタスク詳細を開閉（タブ移動しない）
       const togglePlanTaskDetail = (taskId) => {
         setExpandedTaskId((prev) => (prev === taskId ? null : taskId));
       };
@@ -623,6 +625,54 @@
             t.id === taskId ? { ...t, windowDone: !t.windowDone, updatedAt: referenceDate } : t
           )
         );
+      };
+
+      const toggleTaskCompletedQuick = (task) => {
+        const currentEval = evaluateTask(task, evalDate);
+        const nextDone = !(currentEval.isCompleted || currentEval.progress === 100);
+
+        setTasks((prev) =>
+          prev.map((t) => {
+            if (t.id !== task.id) return t;
+
+            if (t.mode === "milestone") {
+              const checks = t.checks || [];
+              return {
+                ...t,
+                updatedAt: referenceDate,
+                windowDone: checks.length === 0 ? nextDone : t.windowDone,
+                checks: checks.map((c) => ({ ...c, done: nextDone }))
+              };
+            }
+
+            if (t.mode === "window") {
+              return {
+                ...t,
+                updatedAt: referenceDate,
+                windowDone: nextDone
+              };
+            }
+
+            const logs = new Set(t.logs || []);
+            if (nextDone) {
+              const logDate = referenceDate > t.endDate ? t.endDate : referenceDate;
+              logs.add(logDate);
+            } else {
+              const inRangeLogs = Array.from(logs).filter((d) => d >= t.startDate && d <= evalDate);
+              if (inRangeLogs.length > 0) {
+                logs.delete(inRangeLogs[inRangeLogs.length - 1]);
+              } else {
+                logs.clear();
+              }
+            }
+            return {
+              ...t,
+              updatedAt: referenceDate,
+              logs: Array.from(logs).sort()
+            };
+          })
+        );
+        showNotice(nextDone ? `「${task.title}」を完了にしました` : `「${task.title}」を未完了に戻しました`);
       };
 
       const addCycleLog = (taskId) => {
@@ -797,9 +847,8 @@
         return [...evaluated].sort((a, b) => (b.task.updatedAt || "").localeCompare(a.task.updatedAt || ""));
       }, [evaluated]);
 
-      // 年間計画の作業行のすぐ下に表示するインライン詳細パネル
       const renderInlineTaskDetail = (task, meta) => (
-        <div className="bg-[#F9F9FB] border-t border-black/[0.06] px-3 py-2.5 text-xs space-y-2 sticky left-0">
+        <div className="bg-[#F9F9FB] border-t border-black/[0.06] px-3 py-2.5 text-xs space-y-2 sticky left-0 z-30 w-[calc(100vw-24px)] max-w-full sm:w-full box-border shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span
@@ -820,7 +869,7 @@
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => openEditForm(task)}
-                className="px-2.5 py-1 rounded-full bg-[#007AFF]/12 text-[#007AFF] font-semibold hover:bg-[#007AFF]/20"
+                className="px-2.5 py-1 rounded-full bg-[#F2F2F7] text-[#1D1D1F] font-semibold hover:bg-[#E5E5EA]"
               >
                 編集
               </button>
@@ -881,7 +930,7 @@
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-semibold transition-colors ${
                   (task.logs || []).includes(referenceDate)
                     ? "bg-[#34C759]/15 text-[#1D7A34]"
-                    : "bg-[#007AFF]/12 text-[#007AFF] hover:bg-[#007AFF]/20"
+                    : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
                 }`}
               >
                 <Icon name="clock" className="w-3.5 h-3.5" />
@@ -903,9 +952,6 @@
           <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-black/[0.06]">
             <div className="max-w-full mx-auto px-3 lg:px-5 h-14 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-[#007AFF] text-white flex items-center justify-center shadow-sm shrink-0">
-                  <Icon name="calendar" className="w-4 h-4" />
-                </div>
                 <span className="font-semibold text-[15px] tracking-tight truncate">年間計画と進捗率</span>
               </div>
 
@@ -935,13 +981,13 @@
                   type="date"
                   value={referenceDate}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="hidden md:block text-xs bg-[#F2F2F7] text-[#1D1D1F] px-2.5 py-1.5 rounded-full border border-black/[0.06] outline-none focus:ring-2 focus:ring-[#007AFF]/30"
+                  className="hidden md:block text-xs bg-[#F2F2F7] text-[#1D1D1F] px-2.5 py-1.5 rounded-full border border-black/[0.06] outline-none focus:ring-2 focus:ring-black/20"
                 />
                 <button
                   onClick={() => setIsEditMode((v) => !v)}
                   className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                     isEditMode
-                      ? "bg-[#FF9500] text-white shadow-sm"
+                      ? "bg-[#1D1D1F] text-white shadow-sm"
                       : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
                   }`}
                   title="編集モード切替"
@@ -976,7 +1022,7 @@
 
           {/* 通知トースト */}
           {notice && (
-            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-[#1D1D1F]/90 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg backdrop-blur-md">
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-[#1D1D1F]/95 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg backdrop-blur-md">
               {notice}
             </div>
           )}
@@ -1044,9 +1090,9 @@
                   絞り込み
                 </span>
                 {[
-                  { id: "recent7", label: "直近7日", count: metrics.recentItems.length, active: "bg-[#34C759] text-white" },
-                  { id: "overdue", label: "やり残し", count: metrics.overdueItems.length, active: "bg-[#FF3B30] text-white" },
-                  { id: "preemptive", label: "先取り", count: metrics.preemptiveItems.length, active: "bg-[#007AFF] text-white" }
+                  { id: "recent7", label: "直近7日", count: metrics.recentItems.length },
+                  { id: "overdue", label: "やり残し", count: metrics.overdueItems.length },
+                  { id: "preemptive", label: "先取り", count: metrics.preemptiveItems.length }
                 ].map((btn) => {
                   const isActive = focusView === btn.id;
                   return (
@@ -1054,11 +1100,17 @@
                       key={btn.id}
                       onClick={() => setFocusView(isActive ? "none" : btn.id)}
                       className={`px-3 py-1 rounded-full text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
-                        isActive ? `${btn.active} shadow-sm` : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
+                        isActive
+                          ? "bg-[#1D1D1F] text-white shadow-sm"
+                          : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
                       }`}
                     >
                       {btn.label}
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isActive ? "bg-white/25" : "bg-black/10"}`}>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                          isActive ? "bg-white/20 text-white" : "bg-black/10 text-[#1D1D1F]"
+                        }`}
+                      >
                         {btn.count}
                       </span>
                     </button>
@@ -1069,7 +1121,7 @@
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={handleResetToToday}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#007AFF]/12 text-[#007AFF] hover:bg-[#007AFF]/20"
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
                 >
                   今日に戻す
                 </button>
@@ -1088,7 +1140,7 @@
                 ))}
                 <button
                   onClick={openNewForm}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[#007AFF] text-white hover:bg-[#0066D6] shadow-sm"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white hover:bg-[#323236] shadow-sm"
                 >
                   <Icon name="plus" className="w-3.5 h-3.5" />
                   追加
@@ -1105,7 +1157,7 @@
                   </h2>
                   <button
                     onClick={() => setFocusView("none")}
-                    className="text-xs text-[#007AFF] font-medium hover:underline"
+                    className="text-xs text-[#1D1D1F] font-semibold hover:underline"
                   >
                     閉じる
                   </button>
@@ -1120,12 +1172,21 @@
                         className="rounded-xl border border-black/[0.06] bg-[#F9F9FB] p-3 flex flex-col gap-2"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="text-[11px] font-semibold text-[#6E6E73]">{task.crop}</span>
-                            <div className="text-sm font-semibold leading-snug">{task.title}</div>
-                          </div>
+                          <label className="flex items-start gap-2 min-w-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={meta.isCompleted || meta.progress === 100}
+                              onChange={() => toggleTaskCompletedQuick(task)}
+                              className="mt-0.5 h-4 w-4 rounded accent-[#1D1D1F] cursor-pointer shrink-0"
+                              aria-label={`${task.title}の完了状態`}
+                            />
+                            <div className="min-w-0">
+                              <span className="text-[11px] font-semibold text-[#6E6E73]">{task.crop}</span>
+                              <div className="text-sm font-semibold leading-snug">{task.title}</div>
+                            </div>
+                          </label>
                           <span
-                            className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                            className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0"
                             style={{ backgroundColor: `${meta.statusColor}1F`, color: meta.statusColor }}
                           >
                             {meta.statusLabel}
@@ -1194,7 +1255,7 @@
                               onClick={() => handleSelectMonth(m)}
                               className={`py-2 text-xs font-medium border-r border-black/[0.06] last:border-r-0 transition-colors ${
                                 isSel
-                                  ? "bg-[#007AFF]/12 text-[#007AFF]"
+                                  ? "bg-[#1D1D1F] text-white"
                                   : "text-[#1D1D1F] hover:bg-black/[0.04]"
                               }`}
                             >
@@ -1219,7 +1280,7 @@
                       return (
                         <div key={crop} className="border-b border-black/[0.05] last:border-b-0">
                           <div className="flex items-stretch">
-                            {/* 作物名列（矢印なし・スマホでコンパクト） */}
+                            {/* 作物名列 */}
                             <button
                               onClick={() => toggleCropExpand(crop)}
                               className="w-16 sm:w-32 shrink-0 px-1.5 sm:px-3 py-3 text-left flex items-center border-r border-black/[0.06] bg-white hover:bg-[#F5F5F7] transition-colors sticky left-0 z-20"
@@ -1229,13 +1290,12 @@
 
                             {/* タイムライン列 */}
                             <div className="flex-1 relative">
-                              {/* 月背景帯 ＋ 3分割ガイド線 */}
                               <div className="absolute inset-0 grid grid-cols-12 pointer-events-none">
                                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                                   <div
                                     key={m}
                                     className={`border-r border-black/[0.08] last:border-r-0 grid grid-cols-3 ${
-                                      selectedMonth === m ? "bg-[#007AFF]/8" : ""
+                                      selectedMonth === m ? "bg-black/[0.04]" : ""
                                     }`}
                                   >
                                     <div className="border-r border-black/[0.045]" />
@@ -1245,7 +1305,6 @@
                                 ))}
                               </div>
 
-                              {/* 基準日の赤い縦線 */}
                               {selectedMonth === null && (
                                 <div
                                   className="absolute top-0 bottom-0 w-[1.5px] bg-[#D70015] z-20 pointer-events-none"
@@ -1253,7 +1312,6 @@
                                 />
                               )}
 
-                              {/* 簡易表示（作業クリックでその下に詳細展開） */}
                               {!isExpanded ? (
                                 <div className="relative h-20">
                                   {items.length > 0 && (
@@ -1278,7 +1336,7 @@
                                         <button
                                           onClick={() => togglePlanTaskDetail(task.id)}
                                           className={`absolute h-1.5 rounded-full transition-opacity ${
-                                            isSelectedTask ? "ring-2 ring-[#007AFF]/50 opacity-100" : "opacity-90 hover:opacity-100"
+                                            isSelectedTask ? "ring-2 ring-black/40 opacity-100" : "opacity-90 hover:opacity-100"
                                           }`}
                                           style={{
                                             left: `${leftPct}%`,
@@ -1291,7 +1349,7 @@
                                         <button
                                           onClick={() => togglePlanTaskDetail(task.id)}
                                           className={`absolute w-2.5 h-2.5 rounded-full border-[1.5px] border-white shadow-sm z-10 -translate-x-1/2 ${
-                                            isSelectedTask ? "scale-125 ring-2 ring-[#007AFF]/40" : ""
+                                            isSelectedTask ? "scale-125 ring-2 ring-black/30" : ""
                                           }`}
                                           style={{
                                             left: `${leftPct}%`,
@@ -1303,7 +1361,7 @@
                                         <button
                                           onClick={() => togglePlanTaskDetail(task.id)}
                                           className={`absolute text-[10px] leading-none font-medium whitespace-nowrap -translate-x-1/2 ${
-                                            isSelectedTask ? "text-[#007AFF] font-semibold" : "text-[#1D1D1F] hover:text-[#007AFF]"
+                                            isSelectedTask ? "text-[#1D1D1F] underline font-semibold" : "text-[#1D1D1F] hover:opacity-70"
                                           }`}
                                           style={{
                                             left: `${Math.min(92, Math.max(6, leftPct))}%`,
@@ -1318,7 +1376,6 @@
                                   })}
                                 </div>
                               ) : (
-                                /* 詳細展開レーン（作業クリックでその下に詳細展開） */
                                 <div className="py-2 space-y-1.5">
                                   {items.map(({ task, meta }) => {
                                     const leftPct = getDayOfYearRatio(task.startDate, refYear) * 100;
@@ -1333,7 +1390,7 @@
                                           onClick={() => togglePlanTaskDetail(task.id)}
                                           className={`absolute top-0.5 h-6 rounded-full border px-2 flex items-center gap-1.5 text-[11px] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform hover:scale-[1.01] ${
                                             meta.statusTint
-                                          } ${isSelectedTask ? "ring-2 ring-[#007AFF]/40" : ""}`}
+                                          } ${isSelectedTask ? "ring-2 ring-black/30" : ""}`}
                                           style={{
                                             left: `${leftPct}%`,
                                             width: `${widthPct}%`,
@@ -1359,7 +1416,7 @@
                                           <button
                                             onClick={() => togglePlanTaskDetail(task.id)}
                                             className={`absolute top-1 text-[11px] font-semibold whitespace-nowrap z-10 px-1 rounded bg-white/85 ${
-                                              isSelectedTask ? "text-[#007AFF]" : "text-[#1D1D1F] hover:text-[#007AFF]"
+                                              isSelectedTask ? "text-[#1D1D1F] underline" : "text-[#1D1D1F] hover:opacity-70"
                                             } ${alignLeftOfBar ? "-translate-x-full pr-1.5" : ""}`}
                                             style={{
                                               left: alignLeftOfBar
@@ -1379,7 +1436,6 @@
                             </div>
                           </div>
 
-                          {/* クリックされた作業の詳細を、該当する作物行のすぐ下に表示 */}
                           {activeItemInCrop && renderInlineTaskDetail(activeItemInCrop.task, activeItemInCrop.meta)}
                         </div>
                       );
@@ -1413,7 +1469,7 @@
                   </div>
                   <button
                     onClick={openNewForm}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#007AFF] text-white hover:bg-[#0066D6]"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white hover:bg-[#323236]"
                   >
                     <Icon name="plus" className="w-3.5 h-3.5" />
                     新規タスク
@@ -1443,14 +1499,14 @@
                         placeholder="作物名（例：トマト）"
                         value={form.crop}
                         onChange={(e) => setForm({ ...form, crop: e.target.value })}
-                        className="w-full px-3 py-2 text-sm bg-[#F2F2F7] rounded-xl outline-none focus:ring-2 focus:ring-[#007AFF]/30"
+                        className="w-full px-3 py-2 text-sm bg-[#F2F2F7] rounded-xl outline-none focus:ring-2 focus:ring-black/20"
                       />
                       <input
                         required
                         placeholder="作業内容（例：収穫・芽かき）"
                         value={form.title}
                         onChange={(e) => setForm({ ...form, title: e.target.value })}
-                        className="w-full px-3 py-2 text-sm bg-[#F2F2F7] rounded-xl outline-none focus:ring-2 focus:ring-[#007AFF]/30"
+                        className="w-full px-3 py-2 text-sm bg-[#F2F2F7] rounded-xl outline-none focus:ring-2 focus:ring-black/20"
                       />
                     </div>
 
@@ -1508,7 +1564,7 @@
                         placeholder={"チェック項目を改行区切りで入力（例：畝準備\nマルチ張り）"}
                         value={form.checksText}
                         onChange={(e) => setForm({ ...form, checksText: e.target.value })}
-                        className="w-full px-3 py-2 text-sm bg-[#F2F2F7] rounded-xl outline-none focus:ring-2 focus:ring-[#007AFF]/30"
+                        className="w-full px-3 py-2 text-sm bg-[#F2F2F7] rounded-xl outline-none focus:ring-2 focus:ring-black/20"
                       />
                     )}
 
@@ -1522,7 +1578,7 @@
                       </button>
                       <button
                         type="submit"
-                        className="px-5 py-1.5 rounded-full text-xs font-semibold bg-[#007AFF] text-white hover:bg-[#0066D6]"
+                        className="px-5 py-1.5 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white hover:bg-[#323236]"
                       >
                         {editingId ? "更新" : "保存"}
                       </button>
@@ -1619,7 +1675,7 @@
                                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
                                     (task.logs || []).includes(referenceDate)
                                       ? "bg-[#34C759]/15 text-[#1D7A34]"
-                                      : "bg-[#007AFF]/12 text-[#007AFF] hover:bg-[#007AFF]/20"
+                                      : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
                                   }`}
                                 >
                                   <Icon name="clock" className="w-3.5 h-3.5" />
