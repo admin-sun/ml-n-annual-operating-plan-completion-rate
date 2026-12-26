@@ -420,7 +420,8 @@
       const [expandedTaskId, setExpandedTaskId] = useState(null);
       const [taskSort, setTaskSort] = useState("crop"); // "crop" | "updated"
       const [notice, setNotice] = useState(null);
-      const [lastTaskSnapshot, setLastTaskSnapshot] = useState(null); // 誤操作を戻すための直前状態
+      const [undoStack, setUndoStack] = useState([]); // 複数回戻せる履歴スタック（最大50件）
+      const [showUndoHistory, setShowUndoHistory] = useState(false); // 4件以上のときに開くスタック履歴UI
 
       // 追加・編集フォーム状態
       const [formOpen, setFormOpen] = useState(false);
@@ -453,6 +454,29 @@
         setNotice(msg);
         setTimeout(() => setNotice(null), 2600);
       };
+
+      // タスク変更前にディープコピーを履歴スタックへ保存（最大50件）
+      const pushUndoSnapshot = (label, currentTasks = tasks) => {
+        const now = new Date();
+        const time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+        setUndoStack((prev) => {
+          const snapshot = {
+            id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            label,
+            time,
+            tasks: JSON.parse(JSON.stringify(currentTasks))
+          };
+          const next = [...prev, snapshot];
+          return next.length > 50 ? next.slice(next.length - 50) : next;
+        });
+      };
+
+      // スタック件数が3件以下になったら履歴リストを自動で閉じる
+      useEffect(() => {
+        if (undoStack.length < 4 && showUndoHistory) {
+          setShowUndoHistory(false);
+        }
+      }, [undoStack.length, showUndoHistory]);
 
       const refYear = useMemo(() => parseDate(referenceDate).getFullYear(), [referenceDate]);
       const refMonth = useMemo(
@@ -614,6 +638,7 @@
       };
 
       const toggleCheck = (taskId, checkId) => {
+        pushUndoSnapshot("工程チェック");
         setTasks((prev) =>
           prev.map((t) => {
             if (t.id !== taskId) return t;
@@ -627,6 +652,7 @@
       };
 
       const toggleWindowDone = (taskId) => {
+        pushUndoSnapshot("実施状態の変更");
         setTasks((prev) =>
           prev.map((t) =>
             t.id === taskId ? { ...t, windowDone: !t.windowDone, updatedAt: referenceDate } : t
@@ -638,12 +664,8 @@
         const currentEval = evaluateTask(task, evalDate);
         const nextDone = !(currentEval.isCompleted || currentEval.progress === 100);
 
-        // 誤ってチェックした時に元に戻せるよう直前のスナップショットを保存
-        setLastTaskSnapshot({
-          taskId: task.id,
-          title: task.title,
-          prevTask: JSON.parse(JSON.stringify(task))
-        });
+        // 誤ってチェックした時に何回でも元に戻せるよう履歴スタックに保存
+        pushUndoSnapshot(`「${task.title}」の${nextDone ? "完了" : "未完了"}切替`);
 
         setTasks((prev) =>
           prev.map((t) => {
@@ -707,15 +729,33 @@
         showNotice(nextDone ? `「${task.title}」を完了にしました` : `「${task.title}」を未完了に戻しました`);
       };
 
-      const undoLastTaskToggle = () => {
-        if (!lastTaskSnapshot) return;
-        const { taskId, title, prevTask } = lastTaskSnapshot;
-        setTasks((prev) => prev.map((t) => (t.id === taskId ? prevTask : t)));
-        setLastTaskSnapshot(null);
-        showNotice(`「${title}」のチェックを元に戻しました`);
+      const undoLastAction = () => {
+        if (undoStack.length === 0) return;
+        const lastSnapshot = undoStack[undoStack.length - 1];
+        setUndoStack((prev) => prev.slice(0, -1));
+        setTasks(lastSnapshot.tasks);
+        showNotice(`「${lastSnapshot.label}」を元に戻しました（残り${undoStack.length - 1}件）`);
+      };
+
+      // 任意の履歴インデックス（古い順の配列における位置）までまとめて戻す
+      const undoToIndex = (targetIndex) => {
+        const target = undoStack[targetIndex];
+        if (!target) return;
+        const revertedCount = undoStack.length - targetIndex;
+        setTasks(target.tasks);
+        setUndoStack((prev) => prev.slice(0, targetIndex));
+        setShowUndoHistory(false);
+        showNotice(`「${target.label}」まで${revertedCount}件戻しました`);
+      };
+
+      const clearUndoHistory = () => {
+        setUndoStack([]);
+        setShowUndoHistory(false);
+        showNotice("操作履歴をクリアしました");
       };
 
       const addCycleLog = (taskId) => {
+        pushUndoSnapshot("継続作業の記録");
         setTasks((prev) =>
           prev.map((t) => {
             if (t.id !== taskId) return t;
@@ -731,6 +771,8 @@
       };
 
       const deleteTask = (taskId) => {
+        const target = tasks.find((t) => t.id === taskId);
+        pushUndoSnapshot(target ? `「${target.title}」の削除` : "タスクの削除");
         setTasks((prev) => prev.filter((t) => t.id !== taskId));
         if (expandedTaskId === taskId) setExpandedTaskId(null);
         showNotice("タスクを削除しました");
@@ -781,6 +823,7 @@
             : [];
 
         if (editingId) {
+          pushUndoSnapshot(`「${form.title.trim()}」の編集`);
           setTasks((prev) =>
             prev.map((t) =>
               t.id === editingId
@@ -801,6 +844,7 @@
           );
           showNotice("タスクを更新しました");
         } else {
+          pushUndoSnapshot(`「${form.title.trim()}」の追加`);
           const next = {
             id: `t-${Date.now()}`,
             crop: form.crop.trim(),
@@ -823,6 +867,7 @@
       };
 
       const handleCopyNextYear = () => {
+        pushUndoSnapshot("次年度へのコピー");
         const nextYear = refYear + 1;
         const shift = (dateStr) => {
           const d = parseDate(dateStr);
@@ -874,6 +919,7 @@
       };
 
       const handleReset = () => {
+        pushUndoSnapshot("初期データへのリセット");
         setTasks(INITIAL_TASKS);
         setReferenceDate(toISODate(new Date()));
         setSelectedMonth(null);
@@ -1196,16 +1242,82 @@
                     <h2 className="text-sm font-semibold truncate">
                       {focusView === "recent7" ? "直近7日" : focusView === "overdue" ? "やり残し" : "先取り"}（{focusedList.length}件）
                     </h2>
-                    {lastTaskSnapshot && (
-                      <button
-                        onClick={undoLastTaskToggle}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F2F2F7] text-[#1D1D1F] text-[11px] font-semibold hover:bg-[#E5E5EA] shrink-0"
-                        title="直前のチェック操作を元に戻す"
-                        aria-label="元に戻す"
-                      >
-                        <Icon name="rotate-ccw" className="w-3.5 h-3.5" />
-                        <span>元に戻す</span>
-                      </button>
+                    <button
+                      onClick={undoLastAction}
+                      disabled={undoStack.length === 0}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-colors ${
+                        undoStack.length === 0
+                          ? "bg-[#F2F2F7] text-[#AEAEB2] cursor-not-allowed"
+                          : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
+                      }`}
+                      title={
+                        undoStack.length === 0
+                          ? "戻せる操作はありません"
+                          : `直前の操作を元に戻す（残り${undoStack.length}件）`
+                      }
+                      aria-label={
+                        undoStack.length === 0
+                          ? "元に戻す（履歴なし）"
+                          : `元に戻す（残り${undoStack.length}件）`
+                      }
+                    >
+                      <Icon name="rotate-ccw" className="w-3.5 h-3.5" />
+                      <span>元に戻す{undoStack.length > 0 ? ` (${undoStack.length})` : ""}</span>
+                    </button>
+                    {undoStack.length >= 4 && (
+                      <div className="relative shrink-0">
+                        <button
+                          onClick={() => setShowUndoHistory((v) => !v)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                            showUndoHistory
+                              ? "bg-[#1D1D1F] text-white"
+                              : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
+                          }`}
+                          aria-expanded={showUndoHistory}
+                          aria-label={`操作履歴スタックを開く（${undoStack.length}件）`}
+                        >
+                          <Icon name="history" className="w-3.5 h-3.5" />
+                          <span>履歴 ({undoStack.length})</span>
+                        </button>
+                        {showUndoHistory && (
+                          <div className="absolute left-0 top-full mt-1.5 w-64 sm:w-72 bg-white rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.14)] border border-black/[0.08] z-50 overflow-hidden">
+                            <div className="px-3 py-2 bg-[#F5F5F7] border-b border-black/[0.06] flex items-center justify-between">
+                              <span className="text-[11px] font-semibold text-[#1D1D1F]">
+                                操作履歴（新しい順）
+                              </span>
+                              <button
+                                onClick={clearUndoHistory}
+                                className="text-[10px] font-semibold text-[#D70015] hover:underline"
+                              >
+                                履歴クリア
+                              </button>
+                            </div>
+                            <div className="max-h-60 overflow-y-auto divide-y divide-black/[0.05]">
+                              {undoStack
+                                .map((item, idx) => ({ item, idx }))
+                                .reverse()
+                                .map(({ item, idx }, revPos) => (
+                                  <button
+                                    key={item.id || `${idx}-${item.time}`}
+                                    onClick={() => undoToIndex(idx)}
+                                    className="w-full px-3 py-2 text-left hover:bg-[#F5F5F7] transition-colors flex items-center justify-between gap-2"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-[11px] font-medium text-[#1D1D1F] truncate">
+                                        {item.label}
+                                      </div>
+                                      <div className="text-[10px] text-[#86868B] tabular-nums">
+                                        {item.time || "--:--"}
+                                        {revPos === 0 ? " ・ 直前" : ` ・ ${revPos + 1}件戻す`}
+                                      </div>
+                                    </div>
+                                    <Icon name="rotate-ccw" className="w-3.5 h-3.5 text-[#6E6E73] shrink-0" />
+                                  </button>
+                                ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                   <button
