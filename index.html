@@ -411,7 +411,7 @@
       });
 
       const [tab, setTab] = useState("plan"); // "plan" | "tasks"
-      const [referenceDate, setReferenceDate] = useState("2026-06-30");
+      const [referenceDate, setReferenceDate] = useState(() => toISODate(new Date()));
       const [selectedMonth, setSelectedMonth] = useState(null); // 1..12 or null
       const [focusView, setFocusView] = useState("none"); // "none" | "recent7" | "overdue" | "preemptive"
       const [isEditMode, setIsEditMode] = useState(false);
@@ -419,6 +419,7 @@
       const [expandedTaskId, setExpandedTaskId] = useState(null);
       const [taskSort, setTaskSort] = useState("crop"); // "crop" | "updated"
       const [notice, setNotice] = useState(null);
+      const [lastTaskSnapshot, setLastTaskSnapshot] = useState(null); // 誤操作を戻すための直前状態
 
       // 追加・編集フォーム状態
       const [formOpen, setFormOpen] = useState(false);
@@ -631,6 +632,13 @@
         const currentEval = evaluateTask(task, evalDate);
         const nextDone = !(currentEval.isCompleted || currentEval.progress === 100);
 
+        // 誤ってチェックした時に元に戻せるよう直前のスナップショットを保存
+        setLastTaskSnapshot({
+          taskId: task.id,
+          title: task.title,
+          prevTask: JSON.parse(JSON.stringify(task))
+        });
+
         setTasks((prev) =>
           prev.map((t) => {
             if (t.id !== task.id) return t;
@@ -653,26 +661,52 @@
               };
             }
 
-            const logs = new Set(t.logs || []);
             if (nextDone) {
-              const logDate = referenceDate > t.endDate ? t.endDate : referenceDate;
-              logs.add(logDate);
-            } else {
-              const inRangeLogs = Array.from(logs).filter((d) => d >= t.startDate && d <= evalDate);
-              if (inRangeLogs.length > 0) {
-                logs.delete(inRangeLogs[inRangeLogs.length - 1]);
+              const interval = Math.max(1, Number(t.intervalDays) || 7);
+              const start = parseDate(t.startDate);
+              const end = parseDate(t.endDate);
+              const ref = parseDate(evalDate);
+              const effectiveEnd = ref < end ? ref : end;
+              const logs = new Set(t.logs || []);
+
+              if (ref < start) {
+                logs.add(t.startDate);
               } else {
-                logs.clear();
+                const elapsedDays = Math.max(1, daysBetween(start, effectiveEnd) + 1);
+                const expected = Math.max(1, Math.ceil(elapsedDays / interval));
+                for (let i = 0; i < expected; i++) {
+                  const d = new Date(start);
+                  d.setDate(d.getDate() + i * interval);
+                  if (d > effectiveEnd) {
+                    logs.add(toISODate(effectiveEnd));
+                  } else {
+                    logs.add(toISODate(d));
+                  }
+                }
               }
+              return {
+                ...t,
+                updatedAt: referenceDate,
+                logs: Array.from(logs).sort()
+              };
             }
+
             return {
               ...t,
               updatedAt: referenceDate,
-              logs: Array.from(logs).sort()
+              logs: []
             };
           })
         );
         showNotice(nextDone ? `「${task.title}」を完了にしました` : `「${task.title}」を未完了に戻しました`);
+      };
+
+      const undoLastTaskToggle = () => {
+        if (!lastTaskSnapshot) return;
+        const { taskId, title, prevTask } = lastTaskSnapshot;
+        setTasks((prev) => prev.map((t) => (t.id === taskId ? prevTask : t)));
+        setLastTaskSnapshot(null);
+        showNotice(`「${title}」のチェックを元に戻しました`);
       };
 
       const addCycleLog = (taskId) => {
@@ -835,7 +869,7 @@
 
       const handleReset = () => {
         setTasks(INITIAL_TASKS);
-        setReferenceDate("2026-06-30");
+        setReferenceDate(toISODate(new Date()));
         setSelectedMonth(null);
         setFocusView("none");
         setIsEditMode(false);
@@ -1151,13 +1185,26 @@
             {/* 絞り込みパネル */}
             {focusView !== "none" && (
               <section className="bg-white rounded-2xl p-3.5 shadow-[0_1px_4px_rgba(0,0,0,0.05)] border border-black/[0.06] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold">
-                    {focusView === "recent7" ? "直近7日" : focusView === "overdue" ? "やり残し" : "先取り"}（{focusedList.length}件）
-                  </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="text-sm font-semibold truncate">
+                      {focusView === "recent7" ? "直近7日" : focusView === "overdue" ? "やり残し" : "先取り"}（{focusedList.length}件）
+                    </h2>
+                    {lastTaskSnapshot && (
+                      <button
+                        onClick={undoLastTaskToggle}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F2F2F7] text-[#1D1D1F] text-[11px] font-semibold hover:bg-[#E5E5EA] shrink-0"
+                        title="直前のチェック操作を元に戻す"
+                        aria-label="元に戻す"
+                      >
+                        <Icon name="rotate-ccw" className="w-3.5 h-3.5" />
+                        <span>元に戻す</span>
+                      </button>
+                    )}
+                  </div>
                   <button
                     onClick={() => setFocusView("none")}
-                    className="text-xs text-[#1D1D1F] font-semibold hover:underline"
+                    className="text-xs text-[#1D1D1F] font-semibold hover:underline shrink-0"
                   >
                     閉じる
                   </button>
