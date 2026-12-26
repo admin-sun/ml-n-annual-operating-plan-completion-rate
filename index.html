@@ -448,6 +448,8 @@
       const [editingExecTaskId, setEditingExecTaskId] = useState(null); // 実行日を変更中のタスクID
       const [expandedCycleTaskIds, setExpandedCycleTaskIds] = useState({}); // 継続タスクの予定日チップ展開状態（誤操作防止のため初期は閉じる）
       const [pendingCycleConfirm, setPendingCycleConfirm] = useState(null); // { taskId, date, isDone } 誤操作防止用の確認状態
+      const [selectedCycleDatesMap, setSelectedCycleDatesMap] = useState({}); // { [taskId]: string[] } 複数日選択（一括記録・一括解除用）
+      const [cycleSelectionModeMap, setCycleSelectionModeMap] = useState({}); // { [taskId]: boolean } 複数選択モードの有無
 
       // 追加・編集フォーム状態
       const [formOpen, setFormOpen] = useState(false);
@@ -755,12 +757,11 @@
       };
 
       // 継続（cycle）タスクの予定日一覧（YYYY-MM-DD）を生成する
-      const getCycleScheduleDates = (task, refDateStr = referenceDate) => {
+      const getCycleScheduleDates = (task) => {
         if (task.mode !== "cycle") return [];
         const interval = Math.max(1, Number(task.intervalDays) || 7);
         const start = parseDate(task.startDate);
         const end = parseDate(task.endDate);
-        const ref = parseDate(refDateStr);
         const logs = task.logs || [];
 
         const dates = [];
@@ -772,15 +773,8 @@
           guard++;
         }
 
-        // 基準日周辺（前後30日以内）またはログ済みの日付を優先し、多すぎる場合は表示を絞る
-        const logSet = new Set(logs);
-        const nearOrLogged = dates.filter(
-          (d) => logSet.has(d) || Math.abs(daysBetween(d, ref)) <= 30
-        );
-        const baseList = nearOrLogged.length > 0 ? nearOrLogged : dates.slice(0, 12);
-
-        // 記録済みの任意日付（予定外の日付で実行した場合）も含めて昇順ソート
-        return Array.from(new Set([...baseList, ...logs])).sort();
+        // 記録済みの任意日付（予定外の日付で実行した場合）も含めて昇順ソートし、全て選択可能にする
+        return Array.from(new Set([...dates, ...logs])).sort();
       };
 
       // 継続（cycle）タスクの指定した予定日の完了状態を切り替える
@@ -814,6 +808,55 @@
       const toggleCycleExpanded = (taskId) => {
         setPendingCycleConfirm(null);
         setExpandedCycleTaskIds((prev) => ({ ...prev, [taskId]: !prev[taskId] }));
+      };
+
+      // 継続（cycle）タスクで複数日を選択・解除する
+      const toggleCycleDateSelection = (taskId, targetDate) => {
+        setSelectedCycleDatesMap((prev) => {
+          const current = new Set(prev[taskId] || []);
+          if (current.has(targetDate)) {
+            current.delete(targetDate);
+          } else {
+            current.add(targetDate);
+          }
+          return { ...prev, [taskId]: Array.from(current).sort() };
+        });
+      };
+
+      // 選択した複数の日付を一括で完了記録する
+      const applyBatchCycleLogs = (taskId, markDone = true) => {
+        const selectedDates = selectedCycleDatesMap[taskId] || [];
+        if (selectedDates.length === 0) return;
+        const target = tasks.find((t) => t.id === taskId);
+        pushUndoSnapshot(
+          target
+            ? `「${target.title}」(${selectedDates.length}日分を${markDone ? "完了" : "解除"})`
+            : "複数日の記録更新"
+        );
+        setTasks((prev) =>
+          prev.map((t) => {
+            if (t.id !== taskId) return t;
+            const nextLogs = new Set(t.logs || []);
+            selectedDates.forEach((d) => {
+              if (markDone) nextLogs.add(d);
+              else nextLogs.delete(d);
+            });
+            const sortedLogs = Array.from(nextLogs).sort();
+            return {
+              ...t,
+              logs: sortedLogs,
+              completedDate: markDone
+                ? selectedDates[selectedDates.length - 1]
+                : (sortedLogs[sortedLogs.length - 1] || null),
+              updatedAt: selectedDates[selectedDates.length - 1] || t.updatedAt
+            };
+          })
+        );
+        setSelectedCycleDatesMap((prev) => ({ ...prev, [taskId]: [] }));
+        setPendingCycleConfirm(null);
+        showNotice(
+          `${selectedDates.length}日分を${markDone ? "完了として記録" : "解除"}しました`
+        );
       };
 
       // 予定日チップの誤操作防止：完了済みは即解除せず確認を挟み、未完了はワンタップで記録（履歴スタックで戻せる）
@@ -961,6 +1004,10 @@
       })();
 
       const deleteTask = (taskId) => {
+        if (!isEditMode) {
+          showNotice("削除するには「編集」モードをオンにしてください");
+          return;
+        }
         const target = tasks.find((t) => t.id === taskId);
         pushUndoSnapshot(target ? `「${target.title}」の削除` : "タスクの削除");
         setTasks((prev) => prev.filter((t) => t.id !== taskId));
@@ -969,6 +1016,10 @@
       };
 
       const openNewForm = () => {
+        if (!isEditMode) {
+          showNotice("追加するには「編集」モードをオンにしてください");
+          return;
+        }
         setEditingId(null);
         setForm({
           crop: "",
@@ -985,6 +1036,10 @@
       };
 
       const openEditForm = (task) => {
+        if (!isEditMode) {
+          showNotice("編集するには「編集」モードをオンにしてください");
+          return;
+        }
         setEditingId(task.id);
         setForm({
           crop: task.crop,
@@ -1002,6 +1057,10 @@
 
       const handleSubmitForm = (e) => {
         e.preventDefault();
+        if (!isEditMode) {
+          showNotice("保存するには「編集」モードをオンにしてください");
+          return;
+        }
         if (!form.crop.trim() || !form.title.trim()) return;
         const checks =
           form.mode === "milestone"
@@ -1146,12 +1205,14 @@
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => openEditForm(task)}
-                className="px-2.5 py-1 rounded-full bg-[#F2F2F7] text-[#1D1D1F] font-semibold hover:bg-[#E5E5EA]"
-              >
-                編集
-              </button>
+              {isEditMode && (
+                <button
+                  onClick={() => openEditForm(task)}
+                  className="px-2.5 py-1 rounded-full bg-[#F2F2F7] text-[#1D1D1F] font-semibold hover:bg-[#E5E5EA]"
+                >
+                  編集
+                </button>
+              )}
               {isEditMode && (
                 <button
                   onClick={() => deleteTask(task.id)}
@@ -1463,7 +1524,13 @@
                 ))}
                 <button
                   onClick={openNewForm}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white hover:bg-[#323236] shadow-sm"
+                  disabled={!isEditMode}
+                  className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shadow-sm ${
+                    isEditMode
+                      ? "bg-[#1D1D1F] text-white hover:bg-[#323236]"
+                      : "bg-[#E5E5EA] text-[#86868B] cursor-not-allowed"
+                  }`}
+                  title={isEditMode ? "タスクを追加" : "編集モードをオンにすると追加できます"}
                 >
                   <Icon name="plus" className="w-3.5 h-3.5" />
                   追加
@@ -1884,7 +1951,13 @@
                   </div>
                   <button
                     onClick={openNewForm}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#1D1D1F] text-white hover:bg-[#323236]"
+                    disabled={!isEditMode}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold ${
+                      isEditMode
+                        ? "bg-[#1D1D1F] text-white hover:bg-[#323236]"
+                        : "bg-[#E5E5EA] text-[#86868B] cursor-not-allowed"
+                    }`}
+                    title={isEditMode ? "新規タスクを追加" : "編集モードをオンにすると追加できます"}
                   >
                     <Icon name="plus" className="w-3.5 h-3.5" />
                     新規タスク
@@ -1892,7 +1965,7 @@
                 </div>
 
                 {/* 追加・編集フォーム */}
-                {formOpen && (
+                {formOpen && isEditMode && (
                   <form
                     onSubmit={handleSubmitForm}
                     className="bg-white rounded-2xl p-4 shadow-[0_2px_10px_rgba(0,0,0,0.06)] border border-black/[0.06] space-y-3"
@@ -2068,21 +2141,23 @@
                                   >
                                     {meta.progress}%
                                   </span>
-                                  <button
-                                    onClick={() => openEditForm(task)}
-                                    className="p-1.5 rounded-full hover:bg-[#E5E5EA] text-[#6E6E73]"
-                                    title="編集"
-                                  >
-                                    <Icon name="edit-3" className="w-3.5 h-3.5" />
-                                  </button>
                                   {isEditMode && (
-                                    <button
-                                      onClick={() => deleteTask(task.id)}
-                                      className="p-1.5 rounded-full hover:bg-[#FF3B30]/12 text-[#FF3B30]"
-                                      title="削除"
-                                    >
-                                      <Icon name="trash-2" className="w-3.5 h-3.5" />
-                                    </button>
+                                    <>
+                                      <button
+                                        onClick={() => openEditForm(task)}
+                                        className="p-1.5 rounded-full hover:bg-[#E5E5EA] text-[#6E6E73]"
+                                        title="編集"
+                                      >
+                                        <Icon name="edit-3" className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        onClick={() => deleteTask(task.id)}
+                                        className="p-1.5 rounded-full hover:bg-[#FF3B30]/12 text-[#FF3B30]"
+                                        title="削除"
+                                      >
+                                        <Icon name="trash-2" className="w-3.5 h-3.5" />
+                                      </button>
+                                    </>
                                   )}
                                 </div>
                               </div>
@@ -2195,7 +2270,7 @@
                                     <span className="tabular-nums">
                                       次：
                                       {(() => {
-                                        const sched = getCycleScheduleDates(task, referenceDate);
+                                        const sched = getCycleScheduleDates(task);
                                         const logSet = new Set(task.logs || []);
                                         const nextPending = sched.find((d) => !logSet.has(d) && d >= referenceDate) || sched.find((d) => !logSet.has(d));
                                         return nextPending ? formatShortDate(nextPending) : "完了";
@@ -2205,9 +2280,32 @@
 
                                   {expandedCycleTaskIds[task.id] && (
                                     <div className="rounded-xl bg-[#F9F9FB] border border-black/[0.06] p-2.5 space-y-2">
-                                      <div className="flex items-center justify-between text-[10px] text-[#6E6E73]">
-                                        <span>未完了はタップで完了 / 完了済みは2回タップで解除</span>
-                                        {pendingCycleConfirm?.taskId === task.id && (
+                                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-[#6E6E73]">
+                                        <div className="flex items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setPendingCycleConfirm(null);
+                                              setCycleSelectionModeMap((prev) => ({
+                                                ...prev,
+                                                [task.id]: !prev[task.id]
+                                              }));
+                                            }}
+                                            className={`px-2 py-0.5 rounded-md font-semibold border transition-colors ${
+                                              cycleSelectionModeMap[task.id]
+                                                ? "bg-[#1D1D1F] text-white border-[#1D1D1F]"
+                                                : "bg-white text-[#1D1D1F] border-black/15 hover:bg-[#F2F2F7]"
+                                            }`}
+                                          >
+                                            {cycleSelectionModeMap[task.id] ? "複数選択中" : "複数日を選ぶ"}
+                                          </button>
+                                          <span>
+                                            {cycleSelectionModeMap[task.id]
+                                              ? "まとめて記録・解除する日付を選択"
+                                              : "未完了はタップで完了 / 完了済みは2回タップで解除"}
+                                          </span>
+                                        </div>
+                                        {pendingCycleConfirm?.taskId === task.id && !cycleSelectionModeMap[task.id] && (
                                           <button
                                             type="button"
                                             onClick={() => toggleCycleScheduleDate(task.id, pendingCycleConfirm.date)}
@@ -2217,20 +2315,65 @@
                                           </button>
                                         )}
                                       </div>
+
+                                      {cycleSelectionModeMap[task.id] && (
+                                        <div className="flex flex-wrap items-center justify-between gap-1.5 bg-white border border-black/[0.08] rounded-lg px-2 py-1.5">
+                                          <span className="text-[11px] font-semibold text-[#1D1D1F] tabular-nums">
+                                            選択中: {(selectedCycleDatesMap[task.id] || []).length}日
+                                          </span>
+                                          <div className="flex items-center gap-1">
+                                            <button
+                                              type="button"
+                                              disabled={(selectedCycleDatesMap[task.id] || []).length === 0}
+                                              onClick={() => applyBatchCycleLogs(task.id, true)}
+                                              className="px-2 py-1 rounded-md text-[10px] font-semibold bg-[#34C759] text-white disabled:opacity-40"
+                                            >
+                                              まとめて完了
+                                            </button>
+                                            <button
+                                              type="button"
+                                              disabled={(selectedCycleDatesMap[task.id] || []).length === 0}
+                                              onClick={() => applyBatchCycleLogs(task.id, false)}
+                                              className="px-2 py-1 rounded-md text-[10px] font-semibold bg-[#FF3B30]/12 text-[#B80012] disabled:opacity-40"
+                                            >
+                                              まとめて解除
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setSelectedCycleDatesMap((prev) => ({ ...prev, [task.id]: [] }));
+                                                setCycleSelectionModeMap((prev) => ({ ...prev, [task.id]: false }));
+                                              }}
+                                              className="px-2 py-1 rounded-md text-[10px] font-medium bg-[#F2F2F7] text-[#6E6E73]"
+                                            >
+                                              終了
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+
                                       <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-0.5">
-                                        {getCycleScheduleDates(task, referenceDate).map((isoDate) => {
+                                        {getCycleScheduleDates(task).map((isoDate) => {
                                           const isDone = (task.logs || []).includes(isoDate);
                                           const isRef = isoDate === referenceDate;
+                                          const isSelected = (selectedCycleDatesMap[task.id] || []).includes(isoDate);
                                           const isConfirming =
+                                            !cycleSelectionModeMap[task.id] &&
                                             pendingCycleConfirm?.taskId === task.id &&
                                             pendingCycleConfirm?.date === isoDate;
                                           return (
                                             <button
                                               key={isoDate}
                                               type="button"
-                                              onClick={() => handleCycleChipClick(task, isoDate)}
+                                              onClick={() =>
+                                                cycleSelectionModeMap[task.id]
+                                                  ? toggleCycleDateSelection(task.id, isoDate)
+                                                  : handleCycleChipClick(task, isoDate)
+                                              }
                                               className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold tabular-nums border transition-colors ${
-                                                isConfirming
+                                                isSelected
+                                                  ? "bg-[#007AFF]/15 border-[#007AFF] text-[#0055B3] ring-2 ring-[#007AFF]/25"
+                                                  : isConfirming
                                                   ? "bg-[#FF3B30]/15 border-[#FF3B30] text-[#B80012] ring-2 ring-[#FF3B30]/30"
                                                   : isDone
                                                   ? "bg-[#34C759]/15 border-[#34C759]/35 text-[#1D7A34]"
@@ -2239,21 +2382,30 @@
                                                   : "bg-white border-black/10 text-[#1D1D1F] hover:bg-[#F2F2F7]"
                                               }`}
                                               title={
-                                                isDone
+                                                cycleSelectionModeMap[task.id]
+                                                  ? `${formatShortDate(isoDate)} を選択/解除`
+                                                  : isDone
                                                   ? `${formatShortDate(isoDate)} は完了済み（2回タップで解除）`
                                                   : `${formatShortDate(isoDate)} を完了にする`
                                               }
                                             >
                                               <span
                                                 className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
-                                                  isConfirming
+                                                  isSelected
+                                                    ? "bg-[#007AFF] border-[#007AFF] text-white"
+                                                    : isConfirming
                                                     ? "bg-[#FF3B30] border-[#FF3B30] text-white"
                                                     : isDone
                                                     ? "bg-[#34C759] border-[#34C759] text-white"
                                                     : "border-black/25 bg-white"
                                                 }`}
                                               >
-                                                {isDone && <Icon name={isConfirming ? "x" : "check"} className="w-2.5 h-2.5" />}
+                                                {(isSelected || isDone) && (
+                                                  <Icon
+                                                    name={isConfirming ? "x" : "check"}
+                                                    className="w-2.5 h-2.5"
+                                                  />
+                                                )}
                                               </span>
                                               <span>{formatShortDate(isoDate)}</span>
                                             </button>
@@ -2388,21 +2540,23 @@
                             {task.updatedAt || "-"}
                           </div>
                           <div className="flex items-center gap-1 shrink-0 md:col-span-1 md:justify-end" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              onClick={() => openEditForm(task)}
-                              className="p-1.5 rounded-full hover:bg-[#E5E5EA] text-[#6E6E73]"
-                              title="編集"
-                            >
-                              <Icon name="edit-3" className="w-3.5 h-3.5" />
-                            </button>
                             {isEditMode && (
-                              <button
-                                onClick={() => deleteTask(task.id)}
-                                className="p-1.5 rounded-full hover:bg-[#FF3B30]/12 text-[#FF3B30]"
-                                title="削除"
-                              >
-                                <Icon name="trash-2" className="w-3.5 h-3.5" />
-                              </button>
+                              <>
+                                <button
+                                  onClick={() => openEditForm(task)}
+                                  className="p-1.5 rounded-full hover:bg-[#E5E5EA] text-[#6E6E73]"
+                                  title="編集"
+                                >
+                                  <Icon name="edit-3" className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => deleteTask(task.id)}
+                                  className="p-1.5 rounded-full hover:bg-[#FF3B30]/12 text-[#FF3B30]"
+                                  title="削除"
+                                >
+                                  <Icon name="trash-2" className="w-3.5 h-3.5" />
+                                </button>
+                              </>
                             )}
                           </div>
                         </div>
@@ -2458,7 +2612,10 @@
               </button>
               <button
                 onClick={openNewForm}
-                className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-[#1D1D1F] bg-[#F2F2F7]"
+                disabled={!isEditMode}
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold ${
+                  isEditMode ? "text-[#1D1D1F] bg-[#F2F2F7]" : "text-[#AEAEB2] bg-[#F5F5F7] cursor-not-allowed"
+                }`}
               >
                 <Icon name="plus" className="w-4 h-4" />
                 追加
