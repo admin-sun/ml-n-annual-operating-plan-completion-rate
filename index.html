@@ -411,6 +411,7 @@
       });
 
       const [tab, setTab] = useState("plan"); // "plan" | "tasks"
+      // リフレッシュ時はlocalStorageの古い日付を使わず、常に今日の日付を基準日にする
       const [referenceDate, setReferenceDate] = useState(() => toISODate(new Date()));
       const [selectedMonth, setSelectedMonth] = useState(null); // 1..12 or null
       const [focusView, setFocusView] = useState("none"); // "none" | "recent7" | "overdue" | "preemptive"
@@ -442,6 +443,11 @@
           // ignore storage errors
         }
       }, [tasks]);
+
+      // マウント時に基準日が今日以外でキャッシュされていた場合も今日に合わせる
+      useEffect(() => {
+        setReferenceDate(toISODate(new Date()));
+      }, []);
 
       const showNotice = (msg) => {
         setNotice(msg);
