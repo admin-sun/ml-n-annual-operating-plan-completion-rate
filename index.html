@@ -1334,10 +1334,22 @@
                     {focusedList.map(({ task, meta }) => (
                       <div
                         key={task.id}
-                        className="rounded-xl border border-black/[0.06] bg-[#F9F9FB] p-3 flex flex-col gap-2"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => toggleTaskCompletedQuick(task)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleTaskCompletedQuick(task);
+                          }
+                        }}
+                        className="rounded-xl border border-black/[0.06] bg-[#F9F9FB] p-3 flex flex-col gap-2 cursor-pointer select-none transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA]/70 active:scale-[0.99]"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <label className="flex items-start gap-2 min-w-0 cursor-pointer">
+                          <label
+                            className="flex items-start gap-2 min-w-0 cursor-pointer"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <input
                               type="checkbox"
                               checked={meta.isCompleted || meta.progress === 100}
@@ -1363,7 +1375,10 @@
                         </div>
                         {isEditMode && focusView === "overdue" && (
                           <button
-                            onClick={() => deleteTask(task.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteTask(task.id);
+                            }}
                             className="mt-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FF3B30]/12 text-[#D70015] text-xs font-semibold hover:bg-[#FF3B30]/20"
                           >
                             <Icon name="trash-2" className="w-3.5 h-3.5" />
